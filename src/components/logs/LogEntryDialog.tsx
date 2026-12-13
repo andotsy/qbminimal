@@ -1,11 +1,10 @@
 import { useMemo } from 'react'
+import { copyAndSay } from '@/components/CopyButton'
 import { Copy, EyeOff } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { CopyButton } from '@/components/CopyButton'
 import { Dialog, DialogContent, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
-import { toast } from '@/hooks/use-toast'
 import { t } from '@/i18n'
-import { copyText } from '@/lib/clipboard'
 import type { LogField } from '@/lib/logDetails'
 import { JsonView } from '@/components/JsonView'
 import { formatLogTime } from '@/lib/logExport'
@@ -36,10 +35,6 @@ export function LogBadge({ row }: { row: LogRow }) {
 }
 
 
-async function copy(text: string, label: string) {
-  if (await copyText(text)) toast.success(t('{label} copied', { label }))
-  else toast.error(t("Couldn't copy {label}", { label }))
-}
 
 // The entry on its own: the sentence as the title, its details one per line to read and copy
 // apart, and the whole entry as JSON, coloured, for pasting elsewhere.
@@ -75,8 +70,8 @@ export function LogEntryDialog({ row, onClose, onHide }: { row: LogRow; onClose:
         <JsonView json={json} />
 
         <DialogFooter className="flex-row flex-wrap gap-2 sm:justify-start">
-          <Button variant="outline" onClick={() => void copy(json, 'JSON')}><Copy />{t('Copy JSON')}</Button>
-          <Button variant="outline" onClick={() => void copy(row.message, t('Message'))}><Copy />{t('Copy message')}</Button>
+          <Button variant="outline" onClick={() => void copyAndSay(json, 'JSON')}><Copy />{t('Copy JSON')}</Button>
+          <Button variant="outline" onClick={() => void copyAndSay(row.message, t('Message'))}><Copy />{t('Copy message')}</Button>
           {row.hideKey && (
             <Button variant="outline" onClick={() => { onHide(row.hideKey!); onClose() }}><EyeOff />{t('Hide similar entries')}</Button>
           )}

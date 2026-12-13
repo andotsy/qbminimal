@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import type { RSSFeed } from '@/types'
 
 // The last part of a backslash-separated RSS path.
@@ -24,7 +24,7 @@ export function useRSSAction() {
       toast.success(done)
       queryClient.invalidateQueries({ queryKey: ['rss'] })
     },
-    onError: (error, { failed }) => toast.error(failed, { description: error instanceof Error ? error.message : undefined }),
+    onError: (error, { failed }) => reportFailure(failed, error),
   })
 }
 

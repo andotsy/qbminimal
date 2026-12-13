@@ -29,7 +29,7 @@ export function textWidth(text: string, px: number, weight = 500, family = getCo
 
 // The width that shows every given cell's content whole: each is copied, unclipped, into a hidden
 // box beside the table, which keeps the table's fonts.
-export function naturalWidth(cells: Element[], host: HTMLElement): number {
+function naturalWidth(cells: Element[], host: HTMLElement): number {
   const probe = document.createElement('div')
   probe.style.cssText = 'position:absolute;top:0;left:0;visibility:hidden;pointer-events:none;width:max-content;white-space:nowrap'
   host.appendChild(probe)

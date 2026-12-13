@@ -1,3 +1,4 @@
+import { compareNumbered } from '@/lib/collate'
 import type { TorrentFile } from '@/types'
 
 export interface FileTreeFolder {
@@ -25,7 +26,7 @@ export interface FileTreeFile {
 export type FileTreeNode = FileTreeFolder | FileTreeFile
 
 const byName = (a: FileTreeNode, b: FileTreeNode) =>
-  a.kind === b.kind ? a.name.localeCompare(b.name, undefined, { numeric: true }) : a.kind === 'folder' ? -1 : 1
+  a.kind === b.kind ? compareNumbered(a.name, b.name) : a.kind === 'folder' ? -1 : 1
 
 // Turns qBittorrent's flat file list into folders and files, folders first, both in name order.
 export function buildFileTree(files: TorrentFile[]): FileTreeNode[] {
@@ -83,7 +84,7 @@ export function sortFileTree(nodes: FileTreeNode[], field: FileSortField, descen
   // files are sorted together, so the order follows the values alone.
   const compare = (a: FileTreeNode, b: FileTreeNode) => {
     if (field === 'name' && a.kind !== b.kind) return a.kind === 'folder' ? -1 : 1
-    const order = field === 'name' ? a.name.localeCompare(b.name, undefined, { numeric: true }) : value(a) - value(b) || a.name.localeCompare(b.name, undefined, { numeric: true })
+    const order = field === 'name' ? compareNumbered(a.name, b.name) : value(a) - value(b) || compareNumbered(a.name, b.name)
     return descending ? -order : order
   }
   return [...nodes].sort(compare).map(node => (node.kind === 'folder' ? { ...node, children: sortFileTree(node.children, field, descending, priorityOf) } : node))

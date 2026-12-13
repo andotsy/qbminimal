@@ -1,8 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Check, Globe, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AddLinesForm } from './AddLinesForm'
+import { Check, Globe, Pencil, Trash2 } from 'lucide-react'
 import { ConfirmAction } from '@/components/ConfirmAction'
 import { Button } from '@/components/ui/button'
-import { Input, Textarea } from '@/components/ui/input'
+import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useTorrentAction, useTorrentTrackers } from '@/hooks/useApi'
 import { SearchInput } from '@/components/SearchInput'
@@ -254,24 +255,7 @@ export function TrackersTab({ hash }: { hash: string }) {
           )}
       </section>
 
-      <form onSubmit={add} className="space-y-1 border-t px-2 pt-3">
-        <Label htmlFor="new-trackers" className="text-xs text-muted-foreground">{t('Add trackers, one URL per line')}</Label>
-        {/* Laid out like the Comment field under Actions: the box with its button beside it. */}
-        <div className="flex max-w-3xl items-start gap-2">
-          <Textarea
-            id="new-trackers"
-            rows={2}
-            wrapperClassName="min-w-0 flex-1"
-            value={newUrls}
-            onChange={(e) => setNewUrls(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
-            placeholder={t('udp://tracker.example.com:6969/announce')}
-            className="min-h-14 px-2 py-1 font-mono text-xs"
-            dir="ltr"
-          />
-          <Button type="submit" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs [&_svg:not([class*=size-])]:size-3.5" disabled={action.isPending} title={t('Ctrl or ⌘ and Enter')}><Plus /><AddButtonLabel /></Button>
-        </div>
-      </form>
+      <AddLinesForm id="new-trackers" label={t('Add trackers, one URL per line')} placeholder={t('udp://tracker.example.com:6969/announce')} value={newUrls} onChange={setNewUrls} onSubmit={add} pending={action.isPending} button={<AddButtonLabel />} className="border-t px-2 pt-3" />
 
       <WebSeedsSection hash={hash} />
     </div>

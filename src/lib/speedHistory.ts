@@ -1,3 +1,5 @@
+import { createSignal } from '@/lib/signal'
+
 // Download and upload speeds over the last minutes, kept while the page is open, for the graph
 // in the statistics. Each sync/maindata reply adds one sample.
 
@@ -11,11 +13,11 @@ export interface SpeedSample {
 export const HISTORY_LENGTH = 300
 
 let samples: SpeedSample[] = []
-const listeners = new Set<() => void>()
+const changes = createSignal()
 
 export function recordSpeeds(sample: SpeedSample) {
   samples = [...samples.slice(-(HISTORY_LENGTH - 1)), sample]
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 export const getSpeedHistory = () => samples
@@ -43,17 +45,12 @@ export function recordTorrentSpeeds(time: number, torrents: Record<string, { dls
     const list = torrentSamples.get(hash) ?? []
     torrentSamples.set(hash, [...list.slice(-(HISTORY_LENGTH - 1)), { time, down: torrent.dlspeed ?? 0, up: torrent.upspeed ?? 0 }])
   }
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 export const getTorrentSpeedHistory = (hash: string) => torrentSamples.get(hash) ?? EMPTY
 
-export function onSpeedHistory(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const onSpeedHistory = changes.subscribe
 
 // A round top for the graph's scale: 1, 2, or 5 times a power of ten, at least the given value.
 export function niceCeiling(value: number) {

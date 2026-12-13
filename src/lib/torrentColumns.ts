@@ -1,4 +1,6 @@
 import { CircleDot, ListOrdered, type LucideIcon } from 'lucide-react'
+import { readStored, writeStored } from '@/lib/storage'
+import { compareText } from '@/lib/collate'
 import type { Torrent } from '@/types'
 import { getTrackerHost, parseTags } from './torrentFilters'
 import { getStateLabel } from './torrentState'
@@ -197,21 +199,8 @@ export function resizeColumn(layout: ColumnLayout, id: ColumnId, width: number):
 
 const STORAGE_KEY = 'qbminimal.torrentColumns'
 
-export function loadColumnLayout(): ColumnLayout {
-  try {
-    return parseColumnLayout(localStorage.getItem(STORAGE_KEY))
-  } catch {
-    return DEFAULT_COLUMN_LAYOUT
-  }
-}
-
-export function saveColumnLayout(layout: ColumnLayout): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...layout, version: LAYOUT_VERSION }))
-  } catch {
-    // Blocked storage only means the layout isn't remembered.
-  }
-}
+export const loadColumnLayout = (): ColumnLayout => parseColumnLayout(readStored(STORAGE_KEY))
+export const saveColumnLayout = (layout: ColumnLayout) => writeStored(STORAGE_KEY, JSON.stringify({ ...layout, version: LAYOUT_VERSION }))
 
 // The tracker column shows hosts, like the tracker filter.
 export const trackerHost = (url: string | undefined): string => (url ? getTrackerHost(url) : '')
@@ -263,11 +252,21 @@ function sortValue(torrent: Torrent, id: ColumnId): number | string {
   }
 }
 
-export function compareTorrents(a: Torrent, b: Torrent, id: ColumnId): number {
-  const x = sortValue(a, id)
-  const y = sortValue(b, id)
-  if (typeof x === 'string' || typeof y === 'string') return String(x).localeCompare(String(y), undefined, { numeric: true, sensitivity: 'base' })
+function compareValues(x: number | string, y: number | string): number {
+  if (typeof x === 'string' || typeof y === 'string') return compareText(String(x), String(y))
   return x - y
+}
+
+export const compareTorrents = (a: Torrent, b: Torrent, id: ColumnId): number => compareValues(sortValue(a, id), sortValue(b, id))
+
+// The list in a column's order, equal values by name so rows don't trade places on each refresh.
+// Each torrent's value is worked out once, not at every comparison: the list is sorted again with
+// every refresh, and a tracker's host or a ratio limit isn't free.
+export function sortTorrents(torrents: readonly Torrent[], id: ColumnId, direction: 'asc' | 'desc'): Torrent[] {
+  const sign = direction === 'asc' ? 1 : -1
+  const keyed = torrents.map(torrent => ({ torrent, value: sortValue(torrent, id) }))
+  keyed.sort((a, b) => sign * (compareValues(a.value, b.value) || compareText(a.torrent.name, b.torrent.name)))
+  return keyed.map(entry => entry.torrent)
 }
 
 // How each column is filtered from its title (see lib/columnFilters).
@@ -308,7 +307,8 @@ function filterValue(torrent: Torrent, id: ColumnId): number | string | string[]
     case 'downloaded_session': return torrent.downloaded_session ?? NaN
     case 'uploaded_session': return torrent.uploaded_session ?? NaN
     case 'reannounce': return torrent.reannounce ?? NaN
-    case 'private': return torrent.private === undefined ? '' : torrent.private ? t('Yes') : t('No')
+    // Words of no language: a saved filter must still match after the language changes.
+    case 'private': return torrent.private === undefined ? '' : torrent.private ? 'yes' : 'no'
     default: return sortValue(torrent, id)
   }
 }

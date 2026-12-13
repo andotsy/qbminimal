@@ -1,9 +1,10 @@
-import { ArrowUpDown, PanelRight, Plus, RotateCcw, Search } from 'lucide-react'
+import { PanelRight, Plus, Search } from 'lucide-react'
+import { SortMenu } from './DetailsSort'
+import { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { ViewSwitch } from '@/components/ViewSwitch'
 import { SearchInput } from '@/components/SearchInput'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import type { TorrentList } from '@/hooks/useTorrentList'
 import type { SortField } from '@/lib/listSettings'
 import { DEFAULT_COLUMN_LAYOUT, getColumn, isDefaultLayout, torrentColumnChoices, type ColumnLayout } from '@/lib/torrentColumns'
@@ -40,6 +41,34 @@ export function AddTorrentButton({ onAdd }: { onAdd: () => void }) {
 // opened from a button first in the row. The search stays while the field is closed, marked by a
 // dot. Esc empties it. Typing searches after a short pause, Enter at once. Wildcards like *.mkv work.
 export function QuickSearchField({ list, wide, onClose }: { list: TorrentList; wide: boolean; onClose?: () => void }) {
+  // What's typed lives here, so each key redraws the field, not the whole list. It starts from the
+  // search each time the field opens: closing the field applies what's typed (below), so a draft
+  // kept from before could only be one Esc or Clear filters has emptied since.
+  const [draft, setDraft] = useState(list.query)
+  const { query, setQuery } = list
+  // Follows the search when something else changes it, as Clear filters does.
+  const [seen, setSeen] = useState(query)
+  if (query !== seen) {
+    setSeen(query)
+    if (query !== draft) setDraft(query)
+  }
+  // The draft becomes the search after a pause in typing.
+  useEffect(() => {
+    if (draft === query) return
+    const timer = setTimeout(() => setQuery(draft), 500)
+    return () => clearTimeout(timer)
+  }, [draft, query, setQuery])
+  // Closing the field (phones) applies what's typed rather than dropping it.
+  const latest = useRef({ draft, query, setQuery })
+  useLayoutEffect(() => { latest.current = { draft, query, setQuery } })
+  useEffect(() => () => {
+    const { draft, query, setQuery } = latest.current
+    if (draft !== query) setQuery(draft)
+  }, [])
+  const empty = () => {
+    setDraft('')
+    setQuery('')
+  }
   return (
     <SearchInput
       id="torrent-search"
@@ -47,11 +76,11 @@ export function QuickSearchField({ list, wide, onClose }: { list: TorrentList; w
       aria-label={t('Search')}
       placeholder={t('Search')}
       title={`${withKeys(t('Search'), 'S')}\n\n${t('Finds torrents containing every word in the name, category, tags, or tracker. Use * to match any text and ? for a single character (e.g. *file?.mkv finds myfile1.mkv).')}`}
-      value={list.draft}
-      onValueChange={(text) => (text ? list.setDraft(text) : list.setQuery(''))}
+      value={draft}
+      onValueChange={(text) => (text ? setDraft(text) : empty())}
       onKeyDown={(e) => {
-        if (e.key === 'Enter') list.searchNow()
-        if (e.key === 'Escape') { list.setQuery(''); onClose?.() }
+        if (e.key === 'Enter') setQuery(draft)
+        if (e.key === 'Escape') { empty(); onClose?.() }
       }}
       className={wide ? 'w-56' : undefined}
       inputClassName="h-8"
@@ -72,7 +101,6 @@ function QuickSearch({ list, open, onOpenChange }: { list: TorrentList; open: bo
 }
 
 export function TorrentToolbar({ list, filtersOpen, onToggleFilters, searchOpen, onSearchOpenChange, columns, onColumnsChange, onAdd }: TorrentToolbarProps) {
-  const arrow = list.sort.direction === 'asc' ? '↑' : '↓'
   // The default order, by queue position, isn't marked in the sort menu until it's picked.
   const defaultSort = !list.sortShown
   return (
@@ -83,28 +111,16 @@ export function TorrentToolbar({ list, filtersOpen, onToggleFilters, searchOpen,
       {list.showTable ? (
         <ColumnsMenu columns={torrentColumnChoices(columns, onColumnsChange)} isDefault={isDefaultLayout(columns) && defaultSort} onReset={() => { onColumnsChange(DEFAULT_COLUMN_LAYOUT); list.resetSort() }} />
       ) : (
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            {/* Just the arrows; the menu says what it sorts by. */}
-            <Button variant="outline" size="icon" className="size-8" aria-label={t('Sort: {column}', { column: getColumn(list.sort.field).label })} title={`${t('Sort: {column}', { column: getColumn(list.sort.field).label })} ${arrow}`}>
-              <ArrowUpDown className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="max-h-[60vh] overflow-y-auto">
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t('Sort by')}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {CARD_SORTS.map(field => (
-              <DropdownMenuItem key={field} onClick={() => list.sortBy(field)}>
-                {getColumn(field).label} {list.sort.field === field && !defaultSort && arrow}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            {/* Back to the default, newest first. */}
-            <DropdownMenuItem disabled={defaultSort} onClick={list.resetSort}>
-              <RotateCcw className="size-4" />{t('Reset sorting')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        // Back to the default, newest first, from the menu's last item.
+        <SortMenu
+          large
+          fields={CARD_SORTS.map(field => [field, getColumn(field).label] as const)}
+          sort={{ field: list.sort.field, descending: list.sort.direction === 'desc' }}
+          onSort={list.sortBy}
+          onReset={list.resetSort}
+          isDefault={defaultSort}
+          marked={!defaultSort}
+        />
       )}
 
       <ViewSwitch shown={list.shown} onNext={list.switchView} />

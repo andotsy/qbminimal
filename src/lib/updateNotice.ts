@@ -1,3 +1,4 @@
+import { createSignal } from '@/lib/signal'
 import { formatVersion, isNewer, latestQbittorrent, latestQbminimalRelease, parseVersion } from './updates'
 import { readStored, writeStored } from './storage'
 
@@ -34,17 +35,14 @@ export function parseUpdateState(raw: string | null): UpdateState {
 }
 
 let state = parseUpdateState(readStored(KEY))
-const listeners = new Set<() => void>()
+const changes = createSignal()
 
 export const getUpdateState = () => state
-export function subscribeUpdates(listener: () => void) {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
-}
+export const subscribeUpdates = changes.subscribe
 function setState(next: UpdateState) {
   state = next
   writeStored(KEY, JSON.stringify(next))
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 let running: Promise<void> | null = null

@@ -5,7 +5,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { Input } from '@/components/ui/input'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
 import type { RSSRule } from '@/types'
 import { t } from '@/i18n'
@@ -61,7 +61,7 @@ function NameDialog({ name, existing, clone, onClose }: { name: string; existing
       toast.success(clone ? t('Rule copied') : t('Rule renamed'))
       onClose()
     } catch (err) {
-      toast.error(clone ? t('Failed to copy rule') : t('Failed to rename rule'), { description: err instanceof Error ? err.message : undefined })
+      reportFailure(clone ? t('Failed to copy rule') : t('Failed to rename rule'), err)
     } finally {
       setSaving(false)
     }
@@ -97,7 +97,7 @@ function ClearEpisodesDialog({ name, rule, onClose }: { name: string; rule: RSSR
       toast.success(t('Downloaded episodes cleared'))
       onClose()
     } catch (err) {
-      toast.error(t('Failed to save rule'), { description: err instanceof Error ? err.message : undefined })
+      reportFailure(t('Failed to save rule'), err)
     } finally {
       setSaving(false)
     }

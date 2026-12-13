@@ -122,9 +122,20 @@ export function groupTrackersByHost(trackers: Record<string, string[]>): Map<str
   return hosts
 }
 
+// Every torrent with a tracker, once per set of hosts: asked for each torrent on every refresh.
+const trackedHashes = new WeakMap<Map<string, Set<string>>, Set<string>>()
+function tracked(hosts: Map<string, Set<string>>): Set<string> {
+  let found = trackedHashes.get(hosts)
+  if (!found) {
+    found = new Set([...hosts.values()].flatMap(set => [...set]))
+    trackedHashes.set(hosts, found)
+  }
+  return found
+}
+
 export function matchesTracker(hash: string, tracker: string | undefined, hosts: Map<string, Set<string>>): boolean {
   if (!tracker) return true
-  if (tracker === TRACKERLESS) return ![...hosts.values()].some(set => set.has(hash))
+  if (tracker === TRACKERLESS) return !tracked(hosts).has(hash)
   return hosts.get(tracker)?.has(hash) ?? false
 }
 
@@ -182,19 +193,43 @@ export function parseTags(tags: string | undefined): string[] {
 // Any choice in a list matches; an empty list matches everything.
 const any = <T,>(choices: readonly T[], matches: (choice: T) => boolean) => choices.length === 0 || choices.some(matches)
 
-// The tracker hosts of each torrent, by hash.
+// The tracker hosts of each torrent, by hash. Once per set of hosts, which changes rarely, not
+// with every refresh while a search is on.
+const hostLists = new WeakMap<Map<string, Set<string>>, Map<string, string[]>>()
 function hostsByHash(trackerHosts: Map<string, Set<string>>) {
+  const known = hostLists.get(trackerHosts)
+  if (known) return known
   const byHash = new Map<string, string[]>()
-  for (const [host, hashes] of trackerHosts) for (const hash of hashes) byHash.set(hash, [...(byHash.get(hash) ?? []), host])
+  for (const [host, hashes] of trackerHosts) {
+    for (const hash of hashes) {
+      const list = byHash.get(hash)
+      if (list) list.push(host)
+      else byHash.set(hash, [host])
+    }
+  }
+  hostLists.set(trackerHosts, byHash)
   return byHash
 }
 
 // Dots, underscores, dashes and brackets count as spaces, so "breaking bad" finds Breaking.Bad.
 const words = (text: string) => text.toLowerCase().replace(/[._\-()[\]{}]+/g, ' ').split(/\s+/).filter(Boolean)
 
+// Each value's words, kept: names, categories, tags and hosts come again with every refresh. Let
+// go when it grows past what any list needs, so renamed torrents don't pile up.
+const searchTexts = new Map<string, string>()
+function searchText(value: string): string {
+  let text = searchTexts.get(value)
+  if (text === undefined) {
+    if (searchTexts.size > 100_000) searchTexts.clear()
+    text = words(value).join(' ')
+    searchTexts.set(value, text)
+  }
+  return text
+}
+
 // A wildcard pattern as a regular expression for the whole value: * for any text, ? for one
 // character, and [0-9] or [!a-z] for one of (or none of) a set.
-export function globToRegExp(pattern: string): RegExp | null {
+function globToRegExp(pattern: string): RegExp | null {
   let source = ''
   for (let i = 0; i < pattern.length; i++) {
     const char = pattern[i]
@@ -227,7 +262,7 @@ export function searchMatcher(search: string): ((value: string) => boolean) | nu
   }
   const wanted = words(text)
   return value => {
-    const have = words(value).join(' ')
+    const have = searchText(value)
     return wanted.every(word => have.includes(word))
   }
 }

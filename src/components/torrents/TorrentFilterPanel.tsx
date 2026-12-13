@@ -9,7 +9,7 @@ import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { AddFilterButton, ColumnFilterChips, type FilterTarget } from '@/components/ColumnFilters'
 import { activeCount } from '@/lib/columnFilters'
-import { useApiFeature, useTorrentAction, useTrackerMap } from '@/hooks/useApi'
+import { useApiFeature, useCategories, useTorrentAction, useTrackerMap } from '@/hooks/useApi'
 import { toast } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
 import { readStored, writeStored } from '@/lib/storage'
@@ -124,6 +124,7 @@ const CATEGORY_REMOVAL_WARNINGS: Record<string, string> = {
 function PromptDialog({ prompt, onClose, torrents, taken, onDeleted, onRenamed, onRenameView, onDeleteView }: PromptDialogProps) {
   const action = useTorrentAction()
   const { data: trackerMap } = useTrackerMap()
+  const { data: allCategories } = useCategories()
   const [name, setName] = useState(prompt && 'name' in prompt ? prompt.name : prompt?.kind === 'newCategory' && prompt.parent ? `${prompt.parent}/` : '')
   // A category's settings, from the one being edited.
   const editing = prompt?.kind === 'editCategory' ? prompt.category : undefined
@@ -154,7 +155,11 @@ function PromptDialog({ prompt, onClose, torrents, taken, onDeleted, onRenamed, 
       }
       if (!from) void run(() => qbitClient.createCategory(wanted, path.trim(), extras), t('Failed to create category'), t('Category created'))
       else if (wanted === from) void run(() => qbitClient.editCategory(from, path.trim(), extras), t('Failed to change category'), t('Category saved'))
-      else void run(() => renameCategory(qbitClient, torrents, from, wanted, path.trim(), extras), t('Failed to change category'), t('Category saved'), () => onRenamed('categories', from, wanted))
+      // qBittorrent deletes the old category's subcategories with it, the new one among them.
+      else if (wanted.startsWith(`${from}/`)) return void toast.error(t('A category can\'t move into its own subcategory'))
+      // Its subcategories move along, which needs them loaded.
+      else if (!allCategories) return void toast.error(t('Categories are still loading. Try again in a moment.'))
+      else void run(() => renameCategory(qbitClient, torrents, from, wanted, path.trim(), extras, allCategories), t('Failed to change category'), t('Category saved'), () => onRenamed('categories', from, wanted))
     } else if (prompt.kind === 'newTags') {
       const tags = parseTags(name)
       if (!tags.length) return void toast.error(t('Enter at least one tag'))
@@ -363,7 +368,12 @@ export function FilterSidebar({ list, torrents, categories, tags, views, onViews
   const tagNames = [...tags].sort((a, b) => a.localeCompare(b))
   // Categories and tags no torrent has, for "Delete unused".
   // qBittorrent deletes a category's subcategories with it, so one whose subcategories have torrents is in use.
-  const unusedCategories = categoryNames.filter(name => !torrents.some(torrent => torrent.category === name || torrent.category?.startsWith(`${name}/`)))
+  // One pass over the torrents, each marking its category and the ones above it.
+  const usedCategories = new Set<string>()
+  for (const torrent of torrents) {
+    for (let name = torrent.category ?? ''; name && !usedCategories.has(name); name = name.slice(0, Math.max(name.lastIndexOf('/'), 0))) usedCategories.add(name)
+  }
+  const unusedCategories = categoryNames.filter(name => !usedCategories.has(name))
   const unusedTags = tagNames.filter(name => !list.counts.tag[name])
   // Clears one section's choices, from its count.
   const clearList = (key: FilterList) => () => list.applyFilters({ ...filters, [key]: [], excluded: { ...filters.excluded, [key]: [] } })

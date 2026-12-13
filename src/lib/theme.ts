@@ -1,3 +1,4 @@
+import { createSignal } from '@/lib/signal'
 import { useSyncExternalStore } from 'react'
 import { readStored, writeStored } from './storage'
 
@@ -7,7 +8,7 @@ export type Theme = 'system' | 'light' | 'dark'
 const THEME_KEY = 'theme'
 const darkQuery = () => window.matchMedia('(prefers-color-scheme: dark)')
 
-const listeners = new Set<() => void>()
+const changes = createSignal()
 
 export function chosenTheme(): Theme {
   const stored = readStored(THEME_KEY)
@@ -25,7 +26,7 @@ export function applyTheme(theme: Theme = chosenTheme()) {
 export function setTheme(theme: Theme) {
   writeStored(THEME_KEY, theme === 'system' ? null : theme)
   applyTheme(theme)
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 // Applies the saved theme now and follows the device's setting while that is the choice.
@@ -34,10 +35,7 @@ export function startTheme() {
   darkQuery().addEventListener('change', () => { if (chosenTheme() === 'system') applyTheme('system') })
 }
 
-function subscribe(listener: () => void) {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
-}
+const subscribe = changes.subscribe
 
 export function useTheme() {
   const theme = useSyncExternalStore(subscribe, chosenTheme)

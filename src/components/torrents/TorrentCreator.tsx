@@ -1,4 +1,5 @@
 import { useApiFeature } from '@/hooks/useApi'
+import { nameOf } from '@/lib/filePaths'
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { Download, FolderOpen, Loader2, Plus, Trash2 } from 'lucide-react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
@@ -8,7 +9,7 @@ import { Card, CardContent } from '@/components/ui/card'
 import { Checkbox } from '@/components/ui/checkbox'
 import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { getCreatedTorrentUrl, qbitClient } from '@/lib/api'
 import { DEFAULT_CREATOR_FORM, PIECE_SIZES, buildCreatorParams, isLibtorrentV2, type CreatorForm } from '@/lib/torrentCreator'
 import { formatBytes } from '@/lib/format'
@@ -26,7 +27,6 @@ function Field({ label, htmlFor, children }: { label: string; htmlFor: string; c
   )
 }
 
-const nameOf = (path: string) => path.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || path
 
 // Makes a new .torrent from files on the machine where qBittorrent runs (qBittorrent 5.0 and newer).
 export function TorrentCreator() {
@@ -72,7 +72,7 @@ export function TorrentCreator() {
       await qbitClient.deleteTorrentCreatorTask(taskID)
       queryClient.invalidateQueries({ queryKey: ['torrentCreator'] })
     } catch (err) {
-      toast.error(t('Couldn\'t remove it'), { description: err instanceof Error ? err.message : undefined })
+      reportFailure(t('Couldn\'t remove it'), err)
     }
   }
 

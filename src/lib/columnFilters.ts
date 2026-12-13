@@ -113,8 +113,9 @@ export const toDateInput = (seconds: number) => {
 export const fromDateInput = (text: string, end = false): number | undefined => {
   const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(text)
   if (!match) return undefined
-  const day = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]))
-  return Math.floor(day.getTime() / 1000) + (end ? 86399 : 0)
+  // The next day's start, less a second: a day isn't always 24 hours when the clocks change.
+  const day = new Date(Number(match[1]), Number(match[2]) - 1, Number(match[3]) + (end ? 1 : 0))
+  return Math.floor(day.getTime() / 1000) - (end ? 1 : 0)
 }
 
 const trimNumber = (n: number) => String(Math.round(n * 100) / 100)

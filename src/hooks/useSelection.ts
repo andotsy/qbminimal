@@ -35,7 +35,8 @@ export function useSelection(order: readonly string[], memoryKey?: string) {
       setSelected(new Set(keys))
     },
     remove(keys: readonly string[]) {
-      setSelected(current => new Set([...current].filter(key => !keys.includes(key))))
+      const drop = new Set(keys)
+      setSelected(current => new Set([...current].filter(key => !drop.has(key))))
     },
     clear() {
       anchor.current = null

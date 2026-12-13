@@ -15,6 +15,7 @@ import type { RowProps } from '@/hooks/useRowPress'
 import type { Torrent } from '@/types'
 import { useTransferInfo } from '@/hooks/useApi'
 import { ColumnsContextMenu } from '@/components/ColumnMenuItems'
+import { ScheduledDeleteMark } from './ScheduledDeleteMark'
 import { COMPACT_ROWS, fittedWidth, textWidth, useColumnDrag, useColumnResize, TableEdge } from '@/components/TableColumns'
 import { ColumnFilterButton, SidebarFilterButton, type FilterTarget } from '@/components/ColumnFilters'
 import type { ColumnFilter, ColumnFilters } from '@/lib/columnFilters'
@@ -42,7 +43,8 @@ const limit = (bytes: number) => (bytes > 0 ? `${formatBytes(bytes)}/s` : '∞')
 
 function Cell({ torrent, id }: { torrent: Torrent; id: ColumnId }): ReactNode {
   switch (id) {
-    case 'name': return <span title={torrent.name}>{torrent.name}</span>
+    // One span: compact rows centre an svg that sits straight in a cell, as for the status icon.
+    case 'name': return <span title={torrent.name}><ScheduledDeleteMark torrent={torrent} />{torrent.name}</span>
     case 'size': return formatBytes(torrent.size)
     case 'progress': {
       // Whole percents, rounded down so only a finished torrent reads 100%.
@@ -204,7 +206,7 @@ export function TorrentTable({ torrents, layout, onLayoutChange, onResetSort, se
   const [scrollRange, setScrollRange] = useState(0)
   useEffect(() => {
     const body = scroller.current
-    if (!LINKED_SCROLL || !body || typeof ResizeObserver === 'undefined') return
+    if (!LINKED_SCROLL || !body) return
     const observer = new ResizeObserver(() => setScrollRange(body.scrollWidth - body.clientWidth))
     observer.observe(body)
     if (body.firstElementChild) observer.observe(body.firstElementChild)

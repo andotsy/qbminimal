@@ -1,4 +1,5 @@
 import { COLUMN_IDS, type ColumnId } from './torrentColumns'
+import { readStored, writeStored } from '@/lib/storage'
 import { t } from '@/i18n'
 
 // The torrent list's sort and view, kept per device so the list opens the way it was left.
@@ -46,18 +47,5 @@ export function parseListSettings(raw: string | null): ListSettings {
   }
 }
 
-export function loadListSettings(): ListSettings {
-  try {
-    return parseListSettings(localStorage.getItem(STORAGE_KEY))
-  } catch {
-    return DEFAULT_LIST_SETTINGS
-  }
-}
-
-export function saveListSettings(settings: ListSettings): void {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION }))
-  } catch {
-    // Private browsing can block storage. The list still works, it just won't be remembered.
-  }
-}
+export const loadListSettings = (): ListSettings => parseListSettings(readStored(STORAGE_KEY))
+export const saveListSettings = (settings: ListSettings) => writeStored(STORAGE_KEY, JSON.stringify({ ...settings, version: SETTINGS_VERSION }))

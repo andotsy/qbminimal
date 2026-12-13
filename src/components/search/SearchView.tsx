@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { SearchInput } from '@/components/SearchInput'
 import { PageHeader } from '@/components/PageHeader'
-import { FilterSheet } from '@/components/FilterSidebarParts'
+import { FilterLayout } from '@/components/FilterSidebarParts'
 import { useQueryClient } from '@tanstack/react-query'
 import { useSearchPlugins } from '@/hooks/useApi'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
@@ -20,7 +20,6 @@ import { formatBytes } from '@/lib/format'
 import { searchFilterTargets } from '@/lib/searchFilters'
 import type { SavedSearch } from '@/lib/searchPatterns'
 import { readStored, writeStored } from '@/lib/storage'
-import { cn } from '@/lib/utils'
 import type { SearchResult } from '@/types'
 import { SearchPluginsDialog } from './SearchPluginsDialog'
 import { SearchResults } from './SearchResults'
@@ -43,7 +42,8 @@ export function SearchView() {
   // Kept while another page shows, as is the open filter sheet (useRemembered).
   const [filtersFor, setFiltersFor] = useRemembered<{ job: number | null; filters: ColumnFilters }>('search.filters', { job: null, filters: {} })
   const filters = filtersFor.job === search.jobId ? filtersFor.filters : {}
-  const setFilter = (id: string, filter: ColumnFilter | null) => setFiltersFor({ job: search.jobId, filters: withFilter(filters, id, filter) })
+  // From the latest filters, so several changes in one click (Clear filters) all count.
+  const setFilter = (id: string, filter: ColumnFilter | null) => setFiltersFor(current => ({ job: search.jobId, filters: withFilter(current.job === search.jobId ? current.filters : {}, id, filter) }))
   // The sidebar starts closed. Where it fits beside the results it stays open once opened there; on
   // phones it opens over the page each time.
   const sideBySide = useMediaQuery(ROOM_FOR_SIDEBAR)
@@ -239,23 +239,14 @@ export function SearchView() {
       </form>
 
       {/* Beside the results where it fits, over them on phones, as on the torrent list. */}
-      <div className={cn('frame:flex frame:min-h-0 frame:flex-1', sidebarOpen && sideBySide && 'flex items-start gap-4 frame:items-stretch')}>
-        {!sideBySide && <FilterSheet open={sheetOpen} onOpenChange={setSheetOpen} list={resultsColumn}>{sidebar}</FilterSheet>}
+      <FilterLayout sideBySide={sideBySide} open={sidebarOpen} sheetOpen={sheetOpen} onSheetOpenChange={setSheetOpen} column={resultsColumn} sidebar={sidebar}>
         <div ref={setResultsColumn} className="flex min-w-0 flex-1 flex-col gap-4 frame:min-h-0">
           <SearchResults searchId={search.jobId ?? null} results={search.results} onAdd={(result) => setAdding([result])} onSearchText={(text) => { setPattern(text); document.getElementById('search-pattern')?.focus() }} toolbarSlot={toolbarSlot} filters={filters} onFilterChange={setFilter} selection={resultSelection} onShown={onShown} />
           {search.results.length === 0 && search.searched && !search.running && <p className="py-8 text-center text-sm text-muted-foreground">{t('Nothing found')}</p>}
           {/* Room for the selection bar above the tab bar, so it never covers the last card. */}
           {hasSelection && !barInHeader && <div aria-hidden className="h-10 shrink-0 wide:hidden" />}
         </div>
-        {sidebarOpen && sideBySide && (
-          <aside aria-label={t('Filters')} className="sticky top-0 max-h-[calc(100dvh-var(--header-height,3rem)-2rem)] w-72 shrink-0 overflow-y-auto rounded-xl border bg-card p-3 window-scroll:top-[calc(var(--header-height,3rem)+1rem)] window-scroll:max-h-[calc(100dvh-var(--header-height,3rem)-var(--bottom-nav-height,0px)-2rem)]">
-            {/* Sticks at the top of the scrolling area, whose own padding already leaves the gap; an
-                offset would add to it and push the sidebar below what's beside it. Where the window
-                scrolls, it sticks below the header, which lies over the page. */}
-            {sidebar}
-          </aside>
-        )}
-      </div>
+      </FilterLayout>
 
       <SearchPluginsDialog open={pluginsOpen} onOpenChange={setPluginsOpen} />
 

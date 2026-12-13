@@ -1,4 +1,5 @@
 import { useLayoutEffect, useState, type ReactNode } from 'react'
+import { SectionNav } from '@/components/SectionNav'
 import { useTheme, type Theme } from '@/lib/theme'
 import { ALargeSmall, Captions, Check, Contrast, ExternalLink, Gauge, Info, Languages, Monitor, Moon, Paintbrush, Palette, PanelLeft, Rainbow, Sun, Undo2, VenetianMask, type LucideIcon } from 'lucide-react'
 import { Tooltip } from '@/components/ui/tooltip'
@@ -119,7 +120,7 @@ function useStackedChoices() {
   const [stacked, setStacked] = useState(false)
   useLayoutEffect(() => {
     const rows = [themeRow, colorsRow].filter((row): row is HTMLDivElement => !!row)
-    if (!rows.length || typeof ResizeObserver === 'undefined') return
+    if (!rows.length) return
     const tooNarrow = (row: HTMLDivElement) => {
       const [label, group] = [row.firstElementChild as HTMLElement, row.lastElementChild as HTMLElement]
       const gap = parseFloat(getComputedStyle(row).columnGap) || 0
@@ -370,14 +371,7 @@ export function SettingsView() {
     // The whole page scrolls, like the torrent cards, rather than a box that stops at the screen's bottom.
     <div className="flex flex-col gap-4">
       <PageHeader title={t('Settings')} />
-      {/* Narrow enough that all nine fit in two rows on a phone. */}
-      <nav aria-label={t('Settings sections')} className="flex flex-wrap gap-0.5">
-        {SECTIONS.map(section => (
-          <Button key={section.id} size="sm" variant={sectionId === section.id ? 'secondary' : 'ghost'} className="px-2" aria-current={sectionId === section.id ? 'page' : undefined} onClick={() => setSectionId(section.id)}>
-            {section.title}
-          </Button>
-        ))}
-      </nav>
+      <SectionNav label={t('Settings sections')} sections={SECTIONS} current={sectionId} onChange={setSectionId} />
       <div>
         {sectionId === 'app' ? <AppSection /> : <PreferencesSection sectionId={sectionId} edits={edits} setEdits={setEdits} />}
       </div>

@@ -123,7 +123,6 @@ function useBarSizes() {
   const header = useRef<HTMLElement>(null)
   const nav = useRef<HTMLElement>(null)
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined') return
     const root = document.documentElement.style
     const observer = new ResizeObserver(() => {
       if (nav.current?.offsetHeight) root.setProperty('--nav-bar-height', `${nav.current.offsetHeight}px`)
@@ -190,7 +189,7 @@ function useSidebar() {
   const box = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
-    if (typeof ResizeObserver === 'undefined' || !box.current) return
+    if (!box.current) return
     const observer = new ResizeObserver(([entry]) => setMeasured(entry.contentRect.width))
     observer.observe(box.current)
     return () => observer.disconnect()
@@ -215,8 +214,12 @@ function useSidebar() {
       setShown(latest.shown)
       if (latest.shown) setWidth(latest.width)
     }
+    // Whichever of pointerup and pointercancel comes first ends the drag; the other is removed too,
+    // or a later one would save this drag's state again.
     const end = () => {
       window.removeEventListener('pointermove', move)
+      window.removeEventListener('pointerup', end)
+      window.removeEventListener('pointercancel', end)
       document.body.style.removeProperty('cursor')
       document.body.style.removeProperty('user-select')
       writeStored(SIDEBAR_KEY, latest.shown ? null : 'hidden')
@@ -225,8 +228,8 @@ function useSidebar() {
     document.body.style.cursor = 'col-resize'
     document.body.style.userSelect = 'none'
     window.addEventListener('pointermove', move)
-    window.addEventListener('pointerup', end, { once: true })
-    window.addEventListener('pointercancel', end, { once: true })
+    window.addEventListener('pointerup', end)
+    window.addEventListener('pointercancel', end)
   }
 
   // A double click on the edge goes back to fitting the labels.

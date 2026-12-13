@@ -218,6 +218,34 @@ function useListBox(list: HTMLElement | null | undefined, open: boolean): CSSPro
 // On phones the sidebar slides in over the list, under the filter button, as tall as the list and
 // at its end edge, like the sidebar beside it on wider screens.
 // As wide as the sidebar beside the list on wider screens (w-72), with no shadow, like the bars.
+// A list with its filters on its end side: beside it in a sticky sidebar where it fits
+// (`sideBySide`), over it as a sheet on phones. `column` is the list's own box, which the sheet
+// lines up with. Torrents and Search lay out this way.
+export function FilterLayout({ sideBySide, open, sheetOpen = open, onSheetOpenChange, column, sidebar, children }: {
+  sideBySide: boolean
+  open: boolean
+  sheetOpen?: boolean
+  onSheetOpenChange: (open: boolean) => void
+  column: HTMLElement | null
+  sidebar: ReactNode
+  children: ReactNode
+}) {
+  return (
+    <div className={cn('frame:flex frame:min-h-0 frame:flex-1', open && sideBySide && 'flex items-start gap-4 frame:items-stretch')}>
+      {!sideBySide && <FilterSheet open={sheetOpen} onOpenChange={onSheetOpenChange} list={column}>{sidebar}</FilterSheet>}
+      {children}
+      {open && sideBySide && (
+        <aside aria-label={t('Filters')} className="sticky top-0 max-h-[calc(100dvh-var(--header-height,3rem)-2rem)] w-72 shrink-0 overflow-y-auto rounded-xl border bg-card p-3 window-scroll:top-[calc(var(--header-height,3rem)+1rem)] window-scroll:max-h-[calc(100dvh-var(--header-height,3rem)-var(--bottom-nav-height,0px)-2rem)]">
+          {/* Sticks at the top of the scrolling area, whose own padding already leaves the gap; an
+              offset would add to it and push the sidebar below what's beside it. Where the window
+              scrolls, it sticks below the header, which lies over the page. */}
+          {sidebar}
+        </aside>
+      )}
+    </div>
+  )
+}
+
 export function FilterSheet({ open, onOpenChange, list, children }: { open: boolean; onOpenChange: (open: boolean) => void; list?: HTMLElement | null; children: ReactNode }) {
   const box = useListBox(list, open)
   return (

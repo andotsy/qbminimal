@@ -48,3 +48,11 @@ describe('Set tags', () => {
     localStorage.clear()
   })
 })
+
+describe('typed tags', () => {
+  it('takes a typed name as that tag, or a new one', async () => {
+    const { typedTags } = await import('@/lib/tagChanges')
+    expect(typedTags('Movies', ['movies'])).toEqual(['movies'])
+    expect(typedTags('4k, new', ['4k-hdr'])).toEqual(['4k', 'new'])
+  })
+})

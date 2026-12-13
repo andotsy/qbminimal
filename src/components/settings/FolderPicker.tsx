@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { nameOf } from '@/lib/filePaths'
 import { NO_AUTOFILL } from '@/lib/noAutofill'
 import { ArrowRight, ChevronUp, File, Folder, FolderCheck } from 'lucide-react'
 import { Button } from '@/components/ui/button'
@@ -16,14 +17,18 @@ interface FolderPickerProps {
   onPick: (path: string) => void
 }
 
+// The folder above, staying at the top: "/" and a drive's root ("C:\\") have none.
 const parentOf = (path: string) => {
+  if (/^[/\\]+$/.test(path)) return '/'
   const trimmed = path.replace(/[/\\]+$/, '')
+  if (/^[A-Za-z]:$/.test(trimmed)) return `${trimmed}\\`
   const cut = Math.max(trimmed.lastIndexOf('/'), trimmed.lastIndexOf('\\'))
-  if (cut <= 0) return trimmed.startsWith('/') ? '/' : trimmed
-  return trimmed.slice(0, cut) || '/'
+  if (cut < 0) return trimmed
+  if (cut === 0) return '/'
+  const parent = trimmed.slice(0, cut)
+  return /^[A-Za-z]:$/.test(parent) ? `${parent}\\` : parent
 }
 
-const nameOf = (path: string) => path.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || path
 
 // Browses folders on the machine where qBittorrent runs, not on this device.
 export function FolderPicker({ open, onOpenChange, start, mode, onPick }: FolderPickerProps) {

@@ -24,7 +24,22 @@ export interface ShareLimitForm {
   action: string
   // Only set when qBittorrent reports it, from Web API 2.15.3.
   limitsMode?: string
+  // Boxes left blank that use qBittorrent's global value: saved as global again, not as no limit.
+  inherited?: LimitBox[]
 }
+
+export type LimitBox = 'ratio' | 'seedingMinutes' | 'inactiveMinutes'
+
+// As qBittorrent takes them, for a torrent or a category. qBittorrent 5.2 rejects a change unless
+// every value is sent, the action included, and Web API 2.15.3 also requires the limits mode.
+// Older versions ignore the mode.
+export const shareLimitParams = (limits: ShareLimits) => ({
+  ratioLimit: limits.ratioLimit,
+  seedingTimeLimit: limits.seedingTimeLimit,
+  inactiveSeedingTimeLimit: limits.inactiveSeedingTimeLimit,
+  shareLimitAction: limits.shareLimitAction,
+  shareLimitsMode: limits.shareLimitsMode ?? 'Default',
+})
 
 type TorrentLimits = Pick<Torrent, 'ratio_limit' | 'seeding_time_limit' | 'inactive_seeding_time_limit' | 'share_limit_action' | 'share_limits_mode'>
 
@@ -48,13 +63,15 @@ export function getShareLimitForm(torrent: TorrentLimits): ShareLimitForm {
     inactiveMinutes: toField(inactive),
     action: torrent.share_limit_action ?? DEFAULT_LIMIT_ACTION,
     ...(torrent.share_limits_mode !== undefined && { limitsMode: torrent.share_limits_mode }),
+    inherited: ([['ratio', torrent.ratio_limit], ['seedingMinutes', torrent.seeding_time_limit], ['inactiveMinutes', inactive]] as const)
+      .filter(([, limit]) => limit === USE_GLOBAL_LIMIT).map(([box]) => box),
   }
 }
 
 // A blank box means no limit. Returns null when a box holds an invalid value.
-function parseLimit(text: string, wholeNumber: boolean): number | null {
+function parseLimit(text: string, wholeNumber: boolean, inherited = false): number | null {
   const trimmed = text.trim()
-  if (!trimmed) return NO_LIMIT
+  if (!trimmed) return inherited ? USE_GLOBAL_LIMIT : NO_LIMIT
   const value = Number(trimmed)
   if (!Number.isFinite(value) || value < 0 || (wholeNumber && !Number.isInteger(value))) return null
   return value
@@ -66,9 +83,10 @@ export function parseShareLimits(form: ShareLimitForm): ShareLimits | null {
     return { ratioLimit: limit, seedingTimeLimit: limit, inactiveSeedingTimeLimit: limit, shareLimitAction: DEFAULT_LIMIT_ACTION, ...(form.limitsMode !== undefined && { shareLimitsMode: DEFAULT_LIMIT_ACTION }) }
   }
 
-  const ratioLimit = parseLimit(form.ratio, false)
-  const seedingTimeLimit = parseLimit(form.seedingMinutes, true)
-  const inactiveSeedingTimeLimit = parseLimit(form.inactiveMinutes, true)
+  const inherits = (box: LimitBox) => form.inherited?.includes(box) ?? false
+  const ratioLimit = parseLimit(form.ratio, false, inherits('ratio'))
+  const seedingTimeLimit = parseLimit(form.seedingMinutes, true, inherits('seedingMinutes'))
+  const inactiveSeedingTimeLimit = parseLimit(form.inactiveMinutes, true, inherits('inactiveMinutes'))
   if (ratioLimit === null || seedingTimeLimit === null || inactiveSeedingTimeLimit === null) return null
 
   return { ratioLimit, seedingTimeLimit, inactiveSeedingTimeLimit, shareLimitAction: form.action, ...(form.limitsMode !== undefined && { shareLimitsMode: form.limitsMode }) }

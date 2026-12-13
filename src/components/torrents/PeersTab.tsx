@@ -1,8 +1,8 @@
 import { useMemo, useState, type FormEvent, type ReactNode } from 'react'
-import { Ban, ChevronDown, Plus } from 'lucide-react'
+import { AddLinesForm } from './AddLinesForm'
+import { Ban, ChevronDown } from 'lucide-react'
 import { ConfirmAction } from '@/components/ConfirmAction'
 import { Button } from '@/components/ui/button'
-import { Label } from '@/components/ui/label'
 import { useTorrentAction, useTorrentPeers } from '@/hooks/useApi'
 import { toast } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
@@ -15,7 +15,6 @@ import { SearchInput } from '@/components/SearchInput'
 import { nextSort, SortMenu, SortTitle, type ListSort } from './DetailsSort'
 import { PeerFlag } from './PeerFlag'
 import { t } from '@/i18n'
-import { Textarea } from '@/components/ui/input'
 
 type SortField = 'ip' | 'client' | 'progress' | 'dl_speed' | 'up_speed' | 'downloaded' | 'uploaded' | 'relevance'
 
@@ -305,24 +304,7 @@ export function PeersTab({ hash }: { hash: string }) {
       )}
 
       {/* Below the list, as Trackers adds trackers. */}
-      <form onSubmit={add} className="space-y-1 border-t px-2 pt-3">
-        <Label htmlFor="new-peers" className="text-xs text-muted-foreground">{t('Add peers, as IP:port, one per line')}</Label>
-        {/* Laid out like the Comment field under Actions: the box with its button beside it. */}
-        <div className="flex max-w-3xl items-start gap-2">
-          <Textarea
-            id="new-peers"
-            rows={2}
-            wrapperClassName="min-w-0 flex-1"
-            value={newPeers}
-            onChange={(e) => setNewPeers(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
-            placeholder={'203.0.113.5:6881\n[2001:db8::1]:6881'}
-            className="min-h-14 px-2 py-1 font-mono text-xs"
-            dir="ltr"
-          />
-          <Button type="submit" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs [&_svg:not([class*=size-])]:size-3.5" disabled={action.isPending} title={t('Ctrl or ⌘ and Enter')}><Plus />{t('Add peers')}</Button>
-        </div>
-      </form>
+      <AddLinesForm id="new-peers" label={t('Add peers, as IP:port, one per line')} placeholder={'203.0.113.5:6881\n[2001:db8::1]:6881'} value={newPeers} onChange={setNewPeers} onSubmit={add} pending={action.isPending} button={t('Add peers')} className="border-t px-2 pt-3" />
     </div>
   )
 }

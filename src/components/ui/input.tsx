@@ -10,7 +10,7 @@ const CLEARABLE = new Set(["text", "search", "url", "email", "tel"])
 const UNWRAPPED = new Set(["number", "checkbox", "radio", "file", "hidden", "range", "color"])
 
 // Sets a field's value the way typing does, so React's onChange sees it.
-export function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
+function setFieldValue(field: HTMLInputElement | HTMLTextAreaElement, value: string) {
   const prototype = field instanceof HTMLTextAreaElement ? HTMLTextAreaElement.prototype : HTMLInputElement.prototype
   Object.getOwnPropertyDescriptor(prototype, "value")?.set?.call(field, value)
   field.dispatchEvent(new Event("input", { bubbles: true }))

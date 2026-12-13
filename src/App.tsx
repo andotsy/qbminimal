@@ -9,7 +9,7 @@ import type { PageId } from '@/components/navigation'
 import { TorrentsView } from '@/components/torrents/TorrentsView'
 import { AddTorrentView } from '@/components/torrents/AddTorrentView'
 import { SessionProvider } from '@/components/SessionProvider'
-import { prefetchSettings } from '@/hooks/useApi'
+import { installPredictions, prefetchSettings } from '@/hooks/useApi'
 import { useSession } from '@/hooks/useSession'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 import { hasIncoming, onIncoming } from '@/lib/incoming'
@@ -42,6 +42,7 @@ const preloadPages = () => {
 }
 
 const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 5000, retry: 1 } } })
+installPredictions(queryClient)
 
 // Notifications rise just above the bars at the bottom: on phones above the tab bar, or the
 // selection bar while torrents are selected, where the tap that caused them was; on wide screens in

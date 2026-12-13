@@ -21,6 +21,16 @@ describe('renaming', () => {
     expect(api.removeCategories).toHaveBeenCalledWith(['Linux'])
   })
 
+  it('moves subcategories and their torrents along', async () => {
+    const api = client()
+    const list = [...torrents, { hash: 'd', category: 'Linux/Arm', tags: '' }] as Torrent[]
+    await renameCategory(api, list, 'Linux', 'Distros', '/data/linux', undefined, { Linux: { name: 'Linux' }, 'Linux/Arm': { name: 'Linux/Arm', savePath: '/data/arm' }, LinuxOther: { name: 'LinuxOther' } })
+    expect(api.createCategory).toHaveBeenCalledWith('Distros/Arm', '/data/arm', expect.objectContaining({ incomplete: 'global' }))
+    expect(api.createCategory).toHaveBeenCalledTimes(2)
+    expect(api.setCategory).toHaveBeenCalledWith(['d'], 'Distros/Arm')
+    expect(api.setCategory).toHaveBeenCalledWith(['a', 'c'], 'Distros')
+  })
+
   it('moves a tag to the new name on every torrent that has it', async () => {
     const api = client()
     await renameTag(api, torrents, 'iso', 'image')

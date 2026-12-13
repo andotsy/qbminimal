@@ -6,7 +6,7 @@ import { Label } from '@/components/ui/label'
 import { useTorrentAction } from '@/hooks/useApi'
 import { toast } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
-import { getShareLimitForm, parseShareLimits, type ShareLimitForm, type ShareLimitMode } from '@/lib/shareLimits'
+import { getShareLimitForm, parseShareLimits, type LimitBox, type ShareLimitForm, type ShareLimitMode } from '@/lib/shareLimits'
 import type { Torrent } from '@/types'
 import { cn } from '@/lib/utils'
 import { t } from '@/i18n'
@@ -73,21 +73,23 @@ export function ShareLimitDetails({ idPrefix, form, onChange, supportsAction, wa
   warnings: Record<string, string>
 }) {
   const warning = warnings[form.action]
+  // A blank box that follows qBittorrent's global value says so.
+  const blank = (box: LimitBox) => (form.inherited?.includes(box) ? t('Global') : t('No limit'))
   const field = roomy ? 'h-9 text-sm' : 'h-7 text-xs'
   return (
     <>
       <div className="grid grid-cols-1 gap-2 @md:grid-cols-3">
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-ratio`} className="text-xs text-muted-foreground">{t('Ratio')}</Label>
-          <Input id={`${idPrefix}-ratio`} type="number" min={0} step="any" placeholder={t('No limit')} value={form.ratio} onChange={(e) => onChange({ ...form, ratio: e.target.value })} className={field} />
+          <Input id={`${idPrefix}-ratio`} type="number" min={0} step="any" placeholder={blank('ratio')} value={form.ratio} onChange={(e) => onChange({ ...form, ratio: e.target.value })} className={field} />
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-seeding`} className="text-xs text-muted-foreground">{t('Seeding time (minutes)')}</Label>
-          <Input id={`${idPrefix}-seeding`} type="number" min={0} step={1} placeholder={t('No limit')} value={form.seedingMinutes} onChange={(e) => onChange({ ...form, seedingMinutes: e.target.value })} className={field} />
+          <Input id={`${idPrefix}-seeding`} type="number" min={0} step={1} placeholder={blank('seedingMinutes')} value={form.seedingMinutes} onChange={(e) => onChange({ ...form, seedingMinutes: e.target.value })} className={field} />
         </div>
         <div className="space-y-1">
           <Label htmlFor={`${idPrefix}-inactive`} className="text-xs text-muted-foreground">{t('Inactive time (minutes)')}</Label>
-          <Input id={`${idPrefix}-inactive`} type="number" min={0} step={1} placeholder={t('No limit')} value={form.inactiveMinutes} onChange={(e) => onChange({ ...form, inactiveMinutes: e.target.value })} className={field} />
+          <Input id={`${idPrefix}-inactive`} type="number" min={0} step={1} placeholder={blank('inactiveMinutes')} value={form.inactiveMinutes} onChange={(e) => onChange({ ...form, inactiveMinutes: e.target.value })} className={field} />
         </div>
       </div>
 

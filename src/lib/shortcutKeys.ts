@@ -15,3 +15,10 @@ export const withKeys = (label: string, keys: string) => `${label} (${keys})`
 
 // The keys that go to a page: G, then its place in the menu.
 export const pageKeys = (place: number) => `G ${place}`
+
+// Ctrl or ⌘ and Enter in a text box sends its form, where Enter alone starts a new line.
+export function submitOnModEnter(event: { key: string; ctrlKey: boolean; metaKey: boolean; preventDefault: () => void; currentTarget: { form: HTMLFormElement | null } }) {
+  if (event.key !== 'Enter' || !(event.ctrlKey || event.metaKey)) return
+  event.preventDefault()
+  event.currentTarget.form?.requestSubmit()
+}

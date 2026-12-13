@@ -1,0 +1,34 @@
+import { Clock } from 'lucide-react'
+import { formatDuration } from '@/lib/format'
+import { scheduleOf, seedingLeft } from '@/lib/scheduledDelete'
+import type { Torrent } from '@/types'
+import { t } from '@/i18n'
+
+type Marked = Pick<Torrent, 'ratio_limit' | 'seeding_time_limit' | 'inactive_seeding_time_limit' | 'share_limit_action' | 'share_limits_mode' | 'seeding_time'>
+
+// "7d", not "7d 0h": the terms are round numbers.
+const roundDuration = (seconds: number) => formatDuration(seconds).replace(/ 0[a-z]$/, '')
+
+// What the clock says on hover: the terms, the files, and the seeding time left.
+function scheduleSummary(torrent: Marked): string | null {
+  const schedule = scheduleOf(torrent)
+  if (!schedule) return null
+  const time = schedule.seedingMinutes === null ? null : roundDuration(schedule.seedingMinutes * 60)
+  const ratio = schedule.ratio
+  const terms = time !== null && ratio !== null
+    ? t('Deleted after {time} of seeding or at ratio {ratio}.', { time, ratio })
+    : time !== null ? t('Deleted after {time} of seeding.', { time }) : t('Deleted at ratio {ratio}.', { ratio })
+  const left = seedingLeft(torrent, schedule)
+  return [
+    terms,
+    schedule.withFiles ? t('Its files are deleted too.') : t('Its files stay on disk.'),
+    left !== null && left > 0 && torrent.seeding_time > 0 ? t('Seeding left: {time}', { time: formatDuration(left) }) : null,
+  ].filter(Boolean).join(' ')
+}
+
+// A clock before the name of a torrent that qBittorrent will delete later.
+export function ScheduledDeleteMark({ torrent }: { torrent: Marked }) {
+  const summary = scheduleSummary(torrent)
+  if (!summary) return null
+  return <Clock role="img" aria-label={summary} className="me-1 inline size-3.5 align-[-0.125em] text-amber-700 dark:text-amber-400"><title>{summary}</title></Clock>
+}

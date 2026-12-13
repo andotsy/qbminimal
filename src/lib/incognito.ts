@@ -1,3 +1,4 @@
+import { createSignal } from '@/lib/signal'
 import { useSyncExternalStore } from 'react'
 import { readStored, writeStored } from './storage'
 import type { Torrent } from '@/types'
@@ -41,18 +42,18 @@ export const STAND_INS: readonly StandIn[] = [...ISOS, ...MOVIES]
 
 const VIDEO = /\.(mkv|mp4|m4v|avi|mov|webm|ts)$|\b(720p|1080p|2160p|4k|x264|x265|hevc|bluray|web-?dl|remux)\b/i
 
-const listeners = new Set<() => void>()
+const changes = createSignal()
 const read = () => readStored(KEY) === 'on'
 export const incognitoOn = read
 
 export function setIncognito(on: boolean) {
   writeStored(KEY, on ? 'on' : null)
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 export function useIncognito(): boolean {
   return useSyncExternalStore(
-    (onChange) => { listeners.add(onChange); return () => listeners.delete(onChange) },
+    changes.subscribe,
     read,
   )
 }
@@ -65,6 +66,9 @@ const hashNumber = (hash: string) => {
 
 // The names given out while the page is open, so each torrent keeps its own and no two share one.
 const given = new Map<string, string>()
+// The same names as a set, kept with them: built again for each new name, it took seconds at
+// 10,000 torrents.
+const taken = new Set<string>()
 
 // The unused stand-in whose size is nearest the torrent's, from the movies for what looks like a
 // video.
@@ -85,8 +89,9 @@ function pick(hash: string, size: number, video: boolean, taken: Set<string>): s
 export function incognitoName(hash: string, size = 0, realName = ''): string {
   const known = given.get(hash)
   if (known) return known
-  const name = pick(hash, size, VIDEO.test(realName), new Set(given.values()))
+  const name = pick(hash, size, VIDEO.test(realName), taken)
   given.set(hash, name)
+  taken.add(name)
   return name
 }
 
@@ -100,20 +105,26 @@ const disguiseMagnet = (magnet: string, name: string) =>
 
 // Torrents in hash order, so a page that loads the same torrents gives them the same names. The
 // magnet link, the content path and the comment would show the real name, so they change too.
+// Each torrent's copy is kept for as long as qBittorrent's torrent is unchanged, so a refresh
+// makes copies only of the torrents that changed and the others' rows aren't drawn again.
+const disguised = new WeakMap<Torrent, Torrent>()
 export function disguiseTorrents(torrents: Torrent[]): Torrent[] {
-  for (const torrent of [...torrents].sort((a, b) => (a.hash < b.hash ? -1 : 1))) {
-    incognitoName(torrent.hash, torrent.size, torrent.name)
-    if (torrent.name) real.set(torrent.hash, torrent.name)
-  }
+  const fresh = torrents.filter(torrent => !given.has(torrent.hash)).sort((a, b) => (a.hash < b.hash ? -1 : 1))
+  for (const torrent of fresh) incognitoName(torrent.hash, torrent.size, torrent.name)
   return torrents.map(torrent => {
+    const kept = disguised.get(torrent)
+    if (kept) return kept
+    if (torrent.name) real.set(torrent.hash, torrent.name)
     const name = given.get(torrent.hash)!
-    return {
+    const copy = {
       ...torrent,
       name,
       magnet_uri: disguiseMagnet(torrent.magnet_uri, name),
       content_path: torrent.content_path && `${torrent.save_path.replace(/[\\/]+$/, '')}/${name}`,
       comment: torrent.comment && '',
     }
+    disguised.set(torrent, copy)
+    return copy
   })
 }
 

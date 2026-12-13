@@ -16,24 +16,34 @@ export function nextSort<F extends string>(sort: ListSort<F>, field: F, descendi
   return { field, descending: field === sort.field ? !sort.descending : descendingFirst }
 }
 
-// `onReset` goes back to the list's own order, as in the torrent cards' sort menu; it's greyed out
-// while that's the order shown (`isDefault`).
-export function SortMenu<F extends string>({ fields, sort, onSort, onReset, isDefault }: { fields: [F, string][]; sort: ListSort<F>; onSort: (field: F) => void; onReset?: () => void; isDefault?: boolean }) {
+// The sort menu of every list of cards: the details' tabs, the torrent cards and Search's.
+// `onReset` goes back to the list's own order; it's greyed out while that's the order shown
+// (`isDefault`). Without `marked`, no field has an arrow (the default order isn't picked yet).
+// `large` is the header buttons' size.
+export function SortMenu<F extends string>({ fields, sort, onSort, onReset, isDefault, marked = true, large }: {
+  fields: (readonly [F, string])[]
+  sort: ListSort<F>
+  onSort: (field: F) => void
+  onReset?: () => void
+  isDefault?: boolean
+  marked?: boolean
+  large?: boolean
+}) {
   const arrow = sort.descending ? '↓' : '↑'
   const label = t('Sort: {column}', { column: fields.find(([field]) => field === sort.field)?.[1] ?? '' })
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button type="button" variant="outline" size="icon" className="size-7" aria-label={label} title={`${label} ${arrow}`}>
-          <ArrowUpDown className="size-3.5" />
+        <Button type="button" variant="outline" size="icon" className={large ? 'size-8' : 'size-7'} aria-label={label} title={`${label} ${arrow}`}>
+          <ArrowUpDown className={large ? 'size-4' : 'size-3.5'} />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="max-h-[60vh] overflow-y-auto">
         <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t('Sort by')}</DropdownMenuLabel>
         <DropdownMenuSeparator />
         {fields.map(([field, name]) => (
           <DropdownMenuItem key={field} onClick={() => onSort(field)}>
-            {name} {sort.field === field && arrow}
+            {name} {marked && sort.field === field && arrow}
           </DropdownMenuItem>
         ))}
         {onReset && (

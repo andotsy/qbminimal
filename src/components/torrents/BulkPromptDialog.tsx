@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { changeTags } from '@/lib/tagChanges'
+import { changeTags, typedTags } from '@/lib/tagChanges'
 import { Check, FileCheck, Folder, Plus, Power, Tag as TagIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -12,7 +12,7 @@ import { useCategories, useTags, useTorrentAction, useTorrents } from '@/hooks/u
 import { moveToQueuePosition, planQueueMoves, queueLength } from '@/lib/queuePosition'
 import { toast } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
-import { parseShareLimits, type ShareLimitMode } from '@/lib/shareLimits'
+import { getShareLimitForm, parseShareLimits, type ShareLimitForm, type ShareLimitMode } from '@/lib/shareLimits'
 import { ShareModeOptions } from './ShareLimitsForm'
 import { parseTags } from '@/lib/torrentFilters'
 import type { Torrent } from '@/types'
@@ -72,6 +72,14 @@ function PickList({ options, picked, mixed = [], multiple, onPick, query, onQuer
   )
 }
 
+// Speed limits start from the torrents' own in KiB/s when they share them. A box left blank keeps
+// each torrent's limit as it is.
+function sharedKiB(torrents: readonly Torrent[], pick: (torrent: Torrent) => number): string {
+  const limits = new Set(torrents.map(torrent => Math.max(pick(torrent), 0)))
+  return limits.size === 1 ? String(Math.round([...limits][0] / 1024)) : ''
+}
+
+
 interface BulkPromptDialogProps {
   torrents: Torrent[]
   prompt: BulkPrompt | null
@@ -90,11 +98,16 @@ export function BulkPromptDialog({ torrents, prompt, onClose }: BulkPromptDialog
   )
 }
 
-function PromptForm({ prompt, torrents, onClose }: { prompt: BulkPrompt; torrents: Torrent[]; onClose: () => void }) {
+function PromptForm({ prompt, torrents: opened, onClose }: { prompt: BulkPrompt; torrents: Torrent[]; onClose: () => void }) {
+  // The torrents it opened for, like the delete dialog: a filter dropping one as its state changes
+  // mustn't quietly leave it out.
+  const [torrents] = useState(opened)
   const action = useTorrentAction()
   const { data: categories } = useCategories()
   const { data: allTags } = useTags()
   const [query, setQuery] = useState('')
+  // The search text last used to pick a tag from the list.
+  const [searchedFor, setSearchedFor] = useState<string | null>(null)
   // How many of the torrents have each tag.
   const tagCounts = new Map<string, number>()
   for (const torrent of torrents) for (const tag of parseTags(torrent.tags)) tagCounts.set(tag, (tagCounts.get(tag) ?? 0) + 1)
@@ -107,7 +120,13 @@ function PromptForm({ prompt, torrents, onClose }: { prompt: BulkPrompt; torrent
   const [mixed, setMixed] = useState(someHave)
   // A dashed tag goes to all of them, then none, then back to as it was.
   const pick = (value: string) => {
-    if (prompt === 'category') return setPicked([value])
+    // A pick from the list is the answer, so the search that found it no longer counts.
+    if (prompt === 'category') {
+      setPicked([value])
+      setQuery('')
+      return
+    }
+    if (query.trim()) setSearchedFor(query)
     if (mixed.includes(value)) {
       setMixed(mixed.filter(v => v !== value))
       setPicked([...picked, value])
@@ -123,11 +142,17 @@ function PromptForm({ prompt, torrents, onClose }: { prompt: BulkPrompt; torrent
     if (prompt === 'category') return torrents.every(t => t.category === first?.category) ? first?.category ?? '' : ''
     if (prompt === 'location') return first?.save_path ?? ''
     if (prompt === 'queuePosition') return queued[0] ? String(queued[0].priority) : ''
+    if (prompt === 'limits') return sharedKiB(torrents, t => t.dl_limit)
     if (prompt === 'comment') return torrents.every(t => (t.comment ?? '') === (first?.comment ?? '')) ? first?.comment ?? '' : ''
     return ''
   })
-  const [second, setSecond] = useState('')
-  const [share, setShare] = useState({ mode: 'global' as ShareLimitMode, ratio: '', seedingMinutes: '', inactiveMinutes: '', action: 'Default' })
+  const [second, setSecond] = useState(() => (prompt === 'limits' ? sharedKiB(torrents, t => t.up_limit) : ''))
+  // Seeding limits start from the torrents' own when they share them, so one change keeps the rest.
+  const [share, setShare] = useState<ShareLimitForm>(() => {
+    const forms = torrents.map(torrent => getShareLimitForm(torrent))
+    const same = forms.every(form => JSON.stringify(form) === JSON.stringify(forms[0]))
+    return same && forms[0] ? forms[0] : { mode: 'global' as ShareLimitMode, ratio: '', seedingMinutes: '', inactiveMinutes: '', action: 'Default' }
+  })
   const hashes = torrents.map(t => t.hash)
   const count = torrents.length
   const noun = count === 1 ? t('torrent') : t('torrents')
@@ -153,7 +178,8 @@ function PromptForm({ prompt, torrents, onClose }: { prompt: BulkPrompt; torrent
       case 'setTags': {
         // Names typed but not picked from the list count too. Ticked tags go on every torrent,
         // unticked ones come off, and dashed ones stay as they are.
-        const wanted = [...new Set([...picked, ...parseTags(query)])]
+        // Text that found a tag picked from the list was a search; any other is a tag's name.
+        const wanted = [...new Set([...picked, ...(query === searchedFor ? [] : typedTags(query, allTags ?? []))])]
         const added = wanted.filter(tag => tagCounts.get(tag) !== torrents.length)
         const removed = [...tagCounts.keys()].filter(tag => !wanted.includes(tag) && !mixed.includes(tag))
         if (!added.length && !removed.length) return onClose()
@@ -165,12 +191,13 @@ function PromptForm({ prompt, torrents, onClose }: { prompt: BulkPrompt; torrent
         if (!value.trim()) return toast.error(t('Enter a folder'))
         return apply(() => qbitClient.setLocation(hashes, value.trim()), t('Move started'), t('Failed to move'))
       case 'limits': {
-        const dl = value.trim() === '' ? 0 : Number(value)
-        const up = second.trim() === '' ? 0 : Number(second)
-        if (!(dl >= 0) || !(up >= 0)) return toast.error(t('Enter 0 or a higher number'))
+        const dl = value.trim() === '' ? null : Number(value)
+        const up = second.trim() === '' ? null : Number(second)
+        if ((dl !== null && !(dl >= 0)) || (up !== null && !(up >= 0))) return toast.error(t('Enter 0 or a higher number'))
+        if (dl === null && up === null) return onClose()
         return apply(async () => {
-          await qbitClient.setDownloadLimit(hashes, Math.round(dl * 1024))
-          await qbitClient.setUploadLimit(hashes, Math.round(up * 1024))
+          if (dl !== null) await qbitClient.setDownloadLimit(hashes, Math.round(dl * 1024))
+          if (up !== null) await qbitClient.setUploadLimit(hashes, Math.round(up * 1024))
         }, t('Speed limits saved'), t('Failed to save speed limits'))
       }
       case 'shareLimits': {
@@ -233,11 +260,11 @@ function PromptForm({ prompt, torrents, onClose }: { prompt: BulkPrompt; torrent
           <div className="grid grid-cols-2 gap-2">
             <div className="flex flex-col justify-between gap-1">
               <Label htmlFor="bulk-dl" className="text-xs text-muted-foreground">{t('Download (KiB/s, 0 = none)')}</Label>
-              <Input id="bulk-dl" type="number" min={0} placeholder="0" value={value} onChange={(e) => setValue(e.target.value)} />
+              <Input id="bulk-dl" type="number" min={0} placeholder={t('Unchanged')} value={value} onChange={(e) => setValue(e.target.value)} />
             </div>
             <div className="flex flex-col justify-between gap-1">
               <Label htmlFor="bulk-up" className="text-xs text-muted-foreground">{t('Upload (KiB/s, 0 = none)')}</Label>
-              <Input id="bulk-up" type="number" min={0} placeholder="0" value={second} onChange={(e) => setSecond(e.target.value)} />
+              <Input id="bulk-up" type="number" min={0} placeholder={t('Unchanged')} value={second} onChange={(e) => setSecond(e.target.value)} />
             </div>
           </div>
         )}

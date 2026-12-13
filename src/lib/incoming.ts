@@ -1,3 +1,5 @@
+import { createSignal } from '@/lib/signal'
+
 // Torrents handed to the app from outside the Add page: .torrent files dropped anywhere, and
 // magnet links the browser opens with the app. They wait here until the Add page takes them.
 
@@ -7,7 +9,7 @@ export interface Incoming {
 }
 
 let pending: Incoming = { files: [], links: [] }
-const listeners = new Set<() => void>()
+const changes = createSignal()
 
 export function hasIncoming() {
   return pending.files.length > 0 || pending.links.length > 0
@@ -15,7 +17,7 @@ export function hasIncoming() {
 
 export function sendToAdd(incoming: Partial<Incoming>) {
   pending = { files: [...pending.files, ...(incoming.files ?? [])], links: [...pending.links, ...(incoming.links ?? [])] }
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 // Hands over everything waiting, once.
@@ -25,12 +27,7 @@ export function takeIncoming(): Incoming {
   return taken
 }
 
-export function onIncoming(listener: () => void) {
-  listeners.add(listener)
-  return () => {
-    listeners.delete(listener)
-  }
-}
+export const onIncoming = changes.subscribe
 
 export const isTorrentFile = (file: File) => file.name.toLowerCase().endsWith('.torrent')
 

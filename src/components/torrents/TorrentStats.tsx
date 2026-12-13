@@ -6,7 +6,7 @@ import { PageHeader } from '@/components/PageHeader'
 import { Card, CardContent } from '@/components/ui/card'
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog'
 import { usePreferences, useTorrents, useTransferInfo } from '@/hooks/useApi'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
 import { formatDuration } from '@/lib/format'
 import { cn } from '@/lib/utils'
@@ -50,7 +50,7 @@ function AlternativeLimitsButton({ on }: { on: boolean }) {
       if (on) toast.success(t('Alternative speed limits off'), { description: t('Your normal speed limits apply') })
       else toast.success(t('Alternative speed limits on'), { description: rates })
     } catch (e) {
-      toast.error(t('Failed to change speed limits'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Failed to change speed limits'), e)
     } finally {
       setPending(false)
     }

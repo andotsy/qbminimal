@@ -9,7 +9,7 @@ import { ConfirmAction } from '@/components/ConfirmAction'
 import { AddFilterButton, ColumnFilterChips, type FilterTarget } from '@/components/ColumnFilters'
 import { FilterItem, NothingMatches, Section, SidebarHeader } from '@/components/FilterSidebarParts'
 import { useSidebarSections } from '@/hooks/useSidebarSections'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { qbitClient, type SearchPlugin } from '@/lib/api'
 import { activeCount, type ColumnFilter, type ColumnFilters } from '@/lib/columnFilters'
 import { forgetSearches, keepSearchesOn, parseSearchesShown, readSavedSearches, searchesShown, setKeepSearches, setSearchesShown, type SavedSearch } from '@/lib/searchPatterns'
@@ -66,9 +66,11 @@ export function SearchSidebar(props: SearchSidebarProps) {
     try {
       await qbitClient.deleteSearch(id)
       forgetSearches([id])
+      // The search on screen goes with it, or a running one would wait for results forever.
+      if (id === activeId) onCleared()
       void queryClient.invalidateQueries({ queryKey: ['search', 'status'] })
     } catch (e) {
-      toast.error(t('Couldn\'t delete the search'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Couldn\'t delete the search'), e)
     }
   }
   // The new search replaces the old one, so the list doesn't fill up with the same text. Starting it

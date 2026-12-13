@@ -1,6 +1,7 @@
 import { useEffect } from 'react'
+import { keepPredictions, setPredictionCache } from '@/lib/predictedChanges'
 import { useMutation, useQuery, useQueryClient, type QueryClient, type QueryKey } from '@tanstack/react-query'
-import { toast } from '@/hooks/use-toast'
+import { reportFailure, toast } from '@/hooks/use-toast'
 import { hasStatus, qbitClient, type LogLevels } from '@/lib/api'
 import { disguiseTorrents, incognitoName, incognitoOn, useIncognito } from '@/lib/incognito'
 import { supportsFeature, type ApiFeature } from '@/lib/apiVersion'
@@ -20,10 +21,6 @@ import { t } from '@/i18n'
 
 const FAST = 2000
 const NORMAL = 5000
-
-function reportFailure(title: string, error: unknown) {
-  toast.error(title, { description: error instanceof Error ? error.message : undefined })
-}
 
 // A change on the server, followed by refreshing whatever it affects. When it fails, `failed`
 // (a title, or one picked from the change itself) is shown as a notification. Leave it out to
@@ -94,13 +91,28 @@ function announceFinished(torrents: Torrent[]) {
 
 // One incremental request every two seconds feeds the torrent list, the speeds, and the status.
 // Its key starts with 'torrents', so refreshing ['torrents'] after an action refreshes it too.
+// Lets predicted actions change the list in place (lib/predictedChanges).
+export function installPredictions(queryClient: QueryClient) {
+  setPredictionCache({
+    read: () => queryClient.getQueryData<MainData>(MAIN_DATA)?.torrents,
+    write: change => queryClient.setQueryData<MainData>(MAIN_DATA, data => (data ? { ...data, torrents: change(data.torrents) } : data)),
+  })
+}
+
 function useMainData<T>(select: (data: MainData) => T) {
   const queryClient = useQueryClient()
   return useQuery({
     queryKey: MAIN_DATA,
-    queryFn: async () => {
+    queryFn: async ({ signal }) => {
+      const askedAt = performance.now()
+      const update = await qbitClient.getMainData(queryClient.getQueryData<MainData>(MAIN_DATA)?.rid ?? 0)
+      // Cancelled meanwhile (an action asks again at once): its answer is dropped, so it mustn't let
+      // predictions go either, or what qBittorrent sent with it would be lost with it.
+      if (signal.aborted) throw signal.reason
+      // Merged into the list as it is now, which may hold actions predicted meanwhile.
       const previous = queryClient.getQueryData<MainData>(MAIN_DATA) ?? null
-      const next = applyMainDataUpdate(previous, await qbitClient.getMainData(previous?.rid ?? 0))
+      const merged = applyMainDataUpdate(previous, update)
+      const next = { ...merged, torrents: keepPredictions(merged.torrents, askedAt, update.full_update ? merged.torrents : update.torrents ?? {}) }
       const now = Date.now()
       recordSpeeds({ time: now, ...totalSpeeds(next.torrents) })
       recordTorrentSpeeds(now, next.torrents)
@@ -190,7 +202,7 @@ export const useTorrentPieces = (hash: string, torrentComplete: boolean) => useQ
 // Any torrent action. Afterwards the list, the open details, and the lists an action can change
 // are refreshed.
 export const useTorrentAction = () =>
-  useServerChange(({ work }: Job) => work(), [['torrents'], ['torrent'], ['bannedPeers'], ['categories'], ['tags']], job => job.failed)
+  useServerChange(({ work }: Job) => work(), [['torrents'], ['torrent'], ['bannedPeers'], ['categories'], ['tags'], ['trackerIssue']], job => job.failed)
 
 export const usePauseTorrents = () => useServerChange((hashes: string[]) => qbitClient.pauseTorrents(hashes), [['torrents']], t('Failed to pause'))
 export const useResumeTorrents = () => useServerChange((hashes: string[]) => qbitClient.resumeTorrents(hashes), [['torrents']], t('Failed to resume'))

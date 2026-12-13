@@ -23,7 +23,14 @@ describe('getShareLimitForm', () => {
       seedingMinutes: '',
       inactiveMinutes: '60',
       action: 'Stop',
+      inherited: [],
     })
+  })
+
+  it('keeps a limit that follows the global one global on save', () => {
+    const form = getShareLimitForm(limits(-2, 1440, -2))
+    expect(form.inherited).toEqual(['ratio', 'inactiveMinutes'])
+    expect(parseShareLimits({ ...form, seedingMinutes: '60' })).toMatchObject({ ratioLimit: -2, seedingTimeLimit: 60, inactiveSeedingTimeLimit: -2 })
   })
 
   it('treats a zero limit as custom, not as unset', () => {

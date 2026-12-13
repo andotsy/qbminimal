@@ -1,17 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { SortMenu } from '@/components/torrents/DetailsSort'
+import { compareText } from '@/lib/collate'
 import { useRemembered } from '@/hooks/useRemembered'
 import { pageScroller, ROOM_FOR_TABLE, WIDE } from '@/lib/pageScroll'
 import { useGrowingList } from '@/hooks/useGrowingList'
 import { useRowWindow } from '@/hooks/useRowWindow'
 import { createPortal } from 'react-dom'
-import { ArrowDown, ArrowUp, ArrowUpDown, CircleCheck, Copy, RotateCcw, Download, ExternalLink, MoreVertical, TextCursorInput } from 'lucide-react'
+import { ArrowDown, ArrowUp, CircleCheck, Copy, Download, ExternalLink, MoreVertical, TextCursorInput } from 'lucide-react'
 import { copyAndSay } from '@/components/CopyButton'
 import { Checkbox } from '@/components/ui/checkbox'
 import { useLongPress } from '@/hooks/useLongPress'
 import { ViewSwitch } from '@/components/ViewSwitch'
 import { NEXT_VIEW } from '@/lib/listSettings'
 import { Button } from '@/components/ui/button'
-import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
+import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
 import { ColumnFilterButton, type FilterTarget } from '@/components/ColumnFilters'
 import { ColumnsContextMenu, ColumnsMenu, type ColumnChoices } from '@/components/ColumnMenuItems'
 import { canMeasureText, COMPACT_ROWS, fittedWidth, moveInOrder, textWidth, useColumnDrag, useColumnResize, TableEdge } from '@/components/TableColumns'
@@ -77,7 +79,7 @@ function AddedMark() {
 }
 
 // Selected results, kept by the page, which adds them.
-export interface ResultSelection {
+interface ResultSelection {
   selected: ReadonlySet<string>
   // With Shift, everything from the last one picked.
   toggle: (key: string, range: boolean) => void
@@ -208,7 +210,6 @@ export function SearchResults({ searchId, results, onAdd, onSearchText, toolbarS
     if (!box) return
     const measure = () => { if (box.clientWidth > 0) setTableWidth(box.clientWidth) }
     measure()
-    if (typeof ResizeObserver === 'undefined') return
     const observer = new ResizeObserver(measure)
     observer.observe(box)
     return () => observer.disconnect()
@@ -226,7 +227,9 @@ export function SearchResults({ searchId, results, onAdd, onSearchText, toolbarS
     onResize: saveWidth,
     // Double-clicking the edge fits the column to its widest value on this page, and to its title.
     onFit: key => {
-      const width = fittedWidth(frame.current, visible.findIndex(c => c.key === key))
+      // Each row starts with its tick box.
+      const index = visible.findIndex(c => c.key === key)
+      const width = index < 0 ? null : fittedWidth(frame.current, index + 1)
       if (width) saveWidth(key, width)
     },
   })
@@ -258,7 +261,7 @@ export function SearchResults({ searchId, results, onAdd, onSearchText, toolbarS
     return applyColumnFilters(results, SEARCH_FILTER_COLUMNS, filters).sort((a, b) => {
       const x = value(a)
       const y = value(b)
-      const order = typeof x === 'number' && typeof y === 'number' ? x - y : String(x).localeCompare(String(y), undefined, { sensitivity: 'base', numeric: true })
+      const order = typeof x === 'number' && typeof y === 'number' ? x - y : compareText(String(x), String(y))
       return sort.desc ? -order : order
     })
   }, [results, sort, filters])
@@ -287,8 +290,6 @@ export function SearchResults({ searchId, results, onAdd, onSearchText, toolbarS
   const resetSort = () => { setSort(DEFAULT_SEARCH_SORT); setSortShown(false); restart() }
   const marked = (key: SortKey) => sortShown && sort.key === key
 
-  const sortLabel = COLUMNS.find(c => c.key === sort.key)?.label ?? ''
-  const arrow = sort.desc ? '↓' : '↑'
 
   const copy = (text: string, label: string) => void copyAndSay(text, label)
   // Smaller in the table, so its rows are as low as the torrent table's.
@@ -343,26 +344,15 @@ export function SearchResults({ searchId, results, onAdd, onSearchText, toolbarS
         {/* The table sorts from its titles; the cards from here. */}
         <div className={cn('contents', showTable && 'hidden')}>
         {/* Like the torrent cards' sort: pick a column, and pick it again to reverse the order. */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button variant="outline" size="icon" className="size-8" aria-label={t('Sort: {column}', { column: sortLabel })} title={`${t('Sort: {column}', { column: sortLabel })} ${arrow}`}>
-              <ArrowUpDown className="size-4" />
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end">
-            <DropdownMenuLabel className="text-xs font-normal text-muted-foreground">{t('Sort by')}</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {COLUMNS.map(c => (
-              <DropdownMenuItem key={c.key} onClick={() => sortBy(c.key)}>
-                {c.label} {marked(c.key) && arrow}
-              </DropdownMenuItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuItem disabled={!sortShown} onClick={resetSort}>
-              <RotateCcw />{t('Reset sorting')}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+        <SortMenu
+          large
+          fields={COLUMNS.map(c => [c.key, c.label] as const)}
+          sort={{ field: sort.key, descending: sort.desc }}
+          onSort={sortBy}
+          onReset={resetSort}
+          isDefault={!sortShown}
+          marked={sortShown}
+        />
         </div>
         <ViewSwitch shown={shown} onNext={switchView} pageKey />
     </>

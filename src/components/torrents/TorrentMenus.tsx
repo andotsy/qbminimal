@@ -1,6 +1,6 @@
 import { Fragment, useState, type ComponentType, type ReactNode } from 'react'
 import { WIDE } from '@/lib/pageScroll'
-import { Check, CheckCheck, ChevronDown, ChevronRight, Copy, Eye, ListOrdered, MoreHorizontal, Pause, Pin, Play, Settings2, Trash2, X, type LucideIcon } from 'lucide-react'
+import { Check, CheckCheck, ChevronDown, ChevronRight, Clock, Copy, Eye, ListOrdered, MoreHorizontal, Pause, Pin, Play, Settings2, Trash2, X, type LucideIcon } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { ContextMenu, ContextMenuContent, ContextMenuItem, ContextMenuLabel, ContextMenuSeparator, ContextMenuSub, ContextMenuSubContent, ContextMenuSubTrigger, ContextMenuTrigger } from '@/components/ui/context-menu'
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuLabel, DropdownMenuSeparator, DropdownMenuSub, DropdownMenuSubContent, DropdownMenuSubTrigger, DropdownMenuTrigger } from '@/components/ui/dropdown-menu'
@@ -8,6 +8,7 @@ import { isStoppedState } from '@/lib/torrentState'
 import type { Torrent } from '@/types'
 import type { MenuEntry, MenuGroup } from './bulkActions'
 import { t } from '@/i18n'
+import { scheduleOf } from '@/lib/scheduledDelete'
 import { altKey, modKey, withKeys } from '@/lib/shortcutKeys'
 import { useMediaQuery } from '@/hooks/useMediaQuery'
 
@@ -62,11 +63,13 @@ interface MenuActions {
   onStart: () => void
   onStop: () => void
   onDelete: () => void
+  // Shown only while a torrent in the menu has a scheduled delete.
+  onCancelSchedule?: () => void
 }
 
 // What the More button and the right-click menu both hold: Details, then starting and stopping
 // and the other transfer actions, organizing, the options, queue and copy submenus, and Delete.
-function MenuBody({ kit, torrents, groups, onDetails, detailsHash, onStart, onStop, onDelete, onCustomize }: MenuActions & { kit: MenuKit; onCustomize?: () => void }) {
+function MenuBody({ kit, torrents, groups, onDetails, detailsHash, onStart, onStop, onDelete, onCancelSchedule, onCustomize }: MenuActions & { kit: MenuKit; onCustomize?: () => void }) {
   const { Item, Separator, Label, Sub, SubTrigger, SubContent } = kit
   // A submenu opens beside the menu, which a phone has no room for: there the group opens in the
   // menu itself, below its name.
@@ -126,6 +129,10 @@ function MenuBody({ kit, torrents, groups, onDetails, detailsHash, onStart, onSt
         ))}
       </div>
       <Separator />
+      {onCancelSchedule && (() => {
+        const scheduled = torrents.filter(torrent => scheduleOf(torrent)).length
+        return scheduled > 0 && <Item onSelect={onCancelSchedule}><Clock />{scheduled === torrents.length ? t('Cancel scheduled delete') : t('Cancel scheduled delete ({count})', { count: scheduled })}</Item>
+      })()}
       <Item {...kit.danger} title={keyTitle(t('Delete'), `${altKey('D')}, Del`)} onSelect={onDelete}><Trash2 />{torrents.length === 1 ? t('Delete') : t('Delete {length}', { length: torrents.length })}</Item>
       {onCustomize && (
         <Fragment>

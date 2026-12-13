@@ -14,6 +14,7 @@ import type {
   TorrentTracker,
   WebSeed,
 } from '@/types'
+import { parseTags } from './torrentFilters'
 import type { ApiClient, LogLevels, QueueMove, SearchJob, SearchPlugin } from './api'
 import { isApiAtLeast } from './apiVersion'
 import { categoryParams, type CategoryExtras } from './categoryOptions'
@@ -80,6 +81,8 @@ interface DemoTorrent {
   options?: Partial<Record<'seq_dl' | 'f_l_piece_prio' | 'super_seeding' | 'force_start' | 'auto_tmm', boolean>>
   // A problem its tracker reports, to show the sidebar's tracker statuses.
   trackerIssue?: 'error' | 'unregistered' | 'warning' | 'down'
+  // Its own seeding limits once set, so a scheduled delete shows its clock. Nothing is removed.
+  limits?: ShareLimits
 }
 
 const SEED: DemoTorrent[] = [
@@ -175,7 +178,7 @@ function toTorrent(t: DemoTorrent, jitter: number, queuePosition: number): Torre
     dlspeed, upspeed, downloaded, uploaded: Math.round(downloaded * t.ratio), total_downloaded: downloaded, total_uploaded: Math.round(downloaded * t.ratio), total_wasted: 0,
     ratio: t.ratio, eta: dlspeed > 0 ? Math.round(left / dlspeed) : 8640000,
     num_seeds: running ? 12 : 0, num_complete: 140, num_leechs: running ? 3 : 0, num_incomplete: 22, connections_count: running ? 15 : 0, connections_limit: 100,
-    dl_limit: 0, up_limit: 0, ratio_limit: -2, max_ratio: -1, seeding_time_limit: -2, inactive_seeding_time_limit: -2, share_limit_action: 'Default', share_limits_mode: 'Default',
+    dl_limit: 0, up_limit: 0, ratio_limit: t.limits?.ratioLimit ?? -2, max_ratio: -1, seeding_time_limit: t.limits?.seedingTimeLimit ?? -2, inactive_seeding_time_limit: t.limits?.inactiveSeedingTimeLimit ?? -2, share_limit_action: t.limits?.shareLimitAction ?? 'Default', share_limits_mode: t.limits?.shareLimitsMode ?? 'Default',
     added_on: added, completion_on: done ? added + 3600 : 0, last_activity: running ? NOW : added, seen_complete: running || done ? NOW - 300 : added,
     downloaded_session: running ? Math.round(downloaded * 0.4) : 0, uploaded_session: running ? Math.round(downloaded * t.ratio * 0.4) : 0, time_active: Math.round(t.addedDaysAgo * 86400), seeding_time: done ? Math.round(t.addedDaysAgo * 80000) : 0, reannounce: 1200,
     has_tracker_error: t.trackerIssue === 'error' || t.trackerIssue === 'unregistered', has_tracker_warning: t.trackerIssue === 'warning', has_other_announce_error: t.trackerIssue === 'down',
@@ -453,7 +456,7 @@ class DemoClient implements ApiClient {
   async renameTorrent(hash: string, name: string) { this.each([hash], t => { t.name = name }) }
   async setDownloadLimit() {}
   async setUploadLimit() {}
-  async setShareLimits(_hashes: string[], _limits: ShareLimits) {}
+  async setShareLimits(hashes: string[], limits: ShareLimits) { this.each(hashes, t => { t.limits = limits }) }
 
   async getTorrentFiles(hash: string): Promise<TorrentFile[]> {
     const t = this.find(hash)
@@ -557,15 +560,15 @@ class DemoClient implements ApiClient {
     this.torrents.forEach(t => { if (names.includes(t.category)) t.category = '' })
   }
   async setCategory(hashes: string[], category: string) { this.each(hashes, t => { t.category = category }) }
-  async getTags() { return [...new Set(this.torrents.flatMap(t => t.tags.split(',').map(tag => tag.trim()).filter(Boolean)))] }
+  async getTags() { return [...new Set(this.torrents.flatMap(t => parseTags(t.tags)))] }
   async createTags() {}
   async deleteTags(tags: string[]) { void this.removeTags(this.torrents.map(t => fakeHash(t.name)), tags) }
   // Tags change on the torrents, so renaming one in the filters shows in the demo.
   async addTags(hashes: string[], tags: string[]) {
-    this.each(hashes, t => { t.tags = [...new Set([...t.tags.split(',').map(tag => tag.trim()).filter(Boolean), ...tags])].join(', ') })
+    this.each(hashes, t => { t.tags = [...new Set([...parseTags(t.tags), ...tags])].join(', ') })
   }
   async removeTags(hashes: string[], tags: string[]) {
-    this.each(hashes, t => { t.tags = t.tags.split(',').map(tag => tag.trim()).filter(tag => tag && !tags.includes(tag)).join(', ') })
+    this.each(hashes, t => { t.tags = parseTags(t.tags).filter(tag => !tags.includes(tag)).join(', ') })
   }
 
   async createTorrent(params: Record<string, string>) {

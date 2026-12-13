@@ -89,12 +89,12 @@ function useFitToScreen(box: RefObject<HTMLElement | null>): CSSProperties | und
     measure()
     window.addEventListener('resize', measure)
     // Whatever above it changes size (a banner, the header) moves its top.
-    const observer = typeof ResizeObserver === 'undefined' ? null : new ResizeObserver(measure)
-    observer?.observe(card)
-    if (main.firstElementChild) observer?.observe(main.firstElementChild)
+    const observer = new ResizeObserver(measure)
+    observer.observe(card)
+    if (main.firstElementChild) observer.observe(main.firstElementChild)
     return () => {
       window.removeEventListener('resize', measure)
-      observer?.disconnect()
+      observer.disconnect()
     }
   }, [box])
   return room === null ? undefined : { height: `max(12rem, calc(100dvh - ${room}px))` }

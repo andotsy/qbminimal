@@ -1,4 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
+import { submitOnModEnter } from '@/lib/shortcutKeys'
 import { changeTags } from '@/lib/tagChanges'
 import { ArrowDown, ArrowDownToLine, ArrowLeftRight, ArrowUp, ArrowUpToLine, Check, FileCheck, List, FolderInput, Megaphone, Pause, Play, Trash2, Rocket, WandSparkles, Zap, type LucideIcon } from 'lucide-react'
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog'
@@ -110,19 +111,25 @@ export function TorrentActions({ torrent, onDelete }: { torrent: Torrent; onDele
   // The field follows the torrent's position until something else is typed.
   const [position, setPosition] = useState(String(torrent.priority))
   const [shownFor, setShownFor] = useState(torrent.priority)
+  // The position last sent: Enter, then leaving the box before the list refreshes, sends it once.
+  const [sent, setSent] = useState<number | null>(null)
   if (shownFor !== torrent.priority) {
     setShownFor(torrent.priority)
     setPosition(String(torrent.priority))
+    setSent(null)
   }
   const applyPosition = () => {
-    if (!queued || position.trim() === '' || Number(position) === torrent.priority) return
+    if (!queued || position.trim() === '' || Number(position) === torrent.priority || Number(position) === sent) return
     const target = Number(position)
     if (!Number.isInteger(target) || target < 1) {
       toast.error(t('Enter a whole number from 1'))
       setPosition(String(torrent.priority))
       return
     }
-    void run(() => moveToQueuePosition(hashes, planQueueMoves(torrent.priority, target, 1, length)), t('Queue order changed'), t('Failed to change queue order'))
+    setSent(target)
+    // A failed move can be tried again with the same number.
+    void action.mutateAsync({ work: () => moveToQueuePosition(hashes, planQueueMoves(torrent.priority, target, 1, length)), failed: t('Failed to change queue order') })
+      .then(() => { toast.success(t('Queue order changed')) }, () => setSent(null))
   }
 
   const run = (work: () => Promise<unknown>, done: string, failed: string) =>
@@ -260,7 +267,7 @@ export function TorrentActions({ torrent, onDelete }: { torrent: Torrent; onDele
       </div>
 
       <FieldForm id="torrent-tags" className="w-full @md:w-80" label={t('Tags, separated by commas')} value={tags} onChange={setTags} onSave={saveTags} pending={action.isPending} />
-      <FieldForm id="torrent-name" className="w-full @md:w-[26rem]" label={t('Name')} value={name} onChange={setName} pending={action.isPending} onSave={() => run(() => qbitClient.renameTorrent(torrent.hash, name.trim()), 'Renamed', t('Failed to rename'))} />
+      <FieldForm id="torrent-name" className="w-full @md:w-[26rem]" label={t('Name')} value={name} onChange={setName} pending={action.isPending} onSave={() => run(() => qbitClient.renameTorrent(torrent.hash, name.trim()), t('Renamed'), t('Failed to rename'))} />
       <FieldForm id="torrent-location" className="w-full @md:w-[26rem]" label={t('Move files to')} saveLabel={t('Move')} saveIcon={FolderInput} value={location} onChange={setLocation} pending={action.isPending} onSave={() => run(() => qbitClient.setLocation(hashes, location.trim()), t('Move started'), t('Failed to move'))} />
       <FieldForm id="torrent-download-path" className="w-full @md:w-[26rem]" label={t('Folder for incomplete files (blank = save location)')} value={downloadPath} onChange={setDownloadPath} pending={action.isPending} onSave={() => run(() => qbitClient.setDownloadPath(hashes, downloadPath.trim()), t('Incomplete files folder saved'), t('Failed to save incomplete files folder'))} />
       {torrent.comment !== undefined && (
@@ -268,7 +275,7 @@ export function TorrentActions({ torrent, onDelete }: { torrent: Torrent; onDele
         <form className="w-full max-w-3xl space-y-1" onSubmit={(e) => { e.preventDefault(); void run(() => qbitClient.setComment(hashes, comment.trim()), t('Comment saved'), t('Failed to save comment')) }}>
           <Label htmlFor="torrent-comment" className="text-xs text-muted-foreground">{canComment ? t('Comment') : t('Comment (changing it needs qBittorrent 5.2 or newer)')}</Label>
           <div className="flex items-start gap-2">
-            <Textarea id="torrent-comment" readOnly={!canComment} rows={3} wrapperClassName="min-w-0 flex-1" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }} className="min-h-16 text-xs" />
+            <Textarea id="torrent-comment" readOnly={!canComment} rows={3} wrapperClassName="min-w-0 flex-1" value={comment} onChange={(e) => setComment(e.target.value)} onKeyDown={submitOnModEnter} className="min-h-16 text-xs" />
             <Button type="submit" size="sm" variant="outline" className={SMALL} disabled={action.isPending || !canComment} title={t('Ctrl or ⌘ and Enter')}><Check />{t('Save')}</Button>
           </div>
         </form>

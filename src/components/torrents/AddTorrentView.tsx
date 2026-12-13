@@ -1,4 +1,5 @@
 import { useEffect, useEffectEvent, useRef, useState, type DragEvent, type FormEvent, type ReactNode } from 'react'
+import { SectionNav } from '@/components/SectionNav'
 import { ChevronDown, ChevronRight, FileDown, ListChecks, Loader2, Plus, RefreshCw, Upload, X } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -13,7 +14,7 @@ import { Input, Textarea } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCategories, useFindTorrent, useTags, useWebApiVersion } from '@/hooks/useApi'
 import { supportsFeature } from '@/lib/apiVersion'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { hasStatus, qbitClient } from '@/lib/api'
 import {
   DEFAULT_ADD_OPTIONS,
@@ -196,7 +197,7 @@ function AddTorrentForm({ onAdded }: { onAdded?: () => void }) {
       link.click()
       setTimeout(() => URL.revokeObjectURL(url), 1000)
     } catch (error) {
-      toast.error(t('Couldn\'t save the .torrent file'), { description: error instanceof Error ? error.message : undefined })
+      reportFailure(t('Couldn\'t save the .torrent file'), error)
     }
   }
 
@@ -580,13 +581,7 @@ export function AddTorrentView() {
   return (
     <div className={section === 'add' ? FIT_PAGE : 'space-y-4'}>
       <PageHeader title={t('Add')} />
-      <nav aria-label={t('Add sections')} className="flex flex-wrap gap-0.5">
-        {SECTIONS.map(item => (
-          <Button key={item.id} size="sm" variant={section === item.id ? 'secondary' : 'ghost'} className="px-2" aria-current={section === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}>
-            {item.title}
-          </Button>
-        ))}
-      </nav>
+      <SectionNav label={t('Add sections')} sections={SECTIONS} current={section} onChange={setSection} />
       {section === 'add' ? (
         // Held to the window, so an opened file list scrolls inside the form instead of the page.
         <Card className="min-h-0">

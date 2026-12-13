@@ -19,7 +19,7 @@ export function trackerIssue(trackers: TorrentTracker[]): TrackerIssue | null {
 
 // The torrents worth asking about: those qBittorrent 5.1 or newer marks with a tracker problem.
 // Older versions don't say, so nothing is asked.
-export const MAX_TRACKER_CHECKS = 100
+const MAX_TRACKER_CHECKS = 100
 export function torrentsToCheck(torrents: readonly Torrent[]): string[] {
   return torrents.filter(torrent => torrent.has_tracker_error || torrent.has_other_announce_error).map(torrent => torrent.hash).sort().slice(0, MAX_TRACKER_CHECKS)
 }

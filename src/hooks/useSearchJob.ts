@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
 import { forgetSearches, keepSearchesOn, readSavedSearches, rememberSearch, type SavedSearch } from '@/lib/searchPatterns'
 import { t } from '@/i18n'
@@ -105,7 +105,7 @@ export function useSearchJob() {
       void queryClient.invalidateQueries({ queryKey: ['search', 'status'] })
       return true
     } catch (error) {
-      toast.error(t('Search failed.'), { description: error instanceof Error ? error.message : undefined })
+      reportFailure(t('Search failed.'), error)
       return false
     }
   }

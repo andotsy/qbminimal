@@ -45,7 +45,7 @@ export function SelectionBar({ label, count, total, pinned = [], inHeader, cente
   const visible = withIcons.slice(0, shown)
   useLayoutEffect(() => {
     const box = bar.current
-    if (!box || typeof ResizeObserver === 'undefined') return
+    if (!box) return
     const measure = () => {
       const style = getComputedStyle(box)
       const items = [...box.children] as HTMLElement[]

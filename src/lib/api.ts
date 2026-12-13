@@ -14,9 +14,10 @@ import type {
   TorrentTracker,
   WebSeed,
 } from '@/types'
+import { withPredictions } from '@/lib/predictedChanges'
 import type { MainDataUpdate } from './mainData'
 import { flattenRSSTree, listRSSFolders, type RawRSSTree } from './rss'
-import type { ShareLimits } from './shareLimits'
+import { shareLimitParams, type ShareLimits } from './shareLimits'
 import { categoryParams, type CategoryExtras } from './categoryOptions'
 import { encodeTrackerUrls } from './trackers'
 import { applyPeersUpdate, type PeersUpdate } from './peersSync'
@@ -95,7 +96,9 @@ class QbitClient {
   private async send<T>(path: string, init?: RequestInit): Promise<T> {
     const response = await fetch(`${API_ROOT}/${path}`, { credentials: 'same-origin', ...init })
     const text = await response.text()
-    if (response.status === 401 || response.status === 403) {
+    // qBittorrent also answers 403 to refusals such as "Cannot write to directory", so a 403 ends
+    // the session only when the session itself is gone.
+    if (response.status === 401 || (response.status === 403 && !(await this.checkSession()))) {
       this.sessionEnded?.()
       throw new ApiError(response.status, 'Your session has ended. Sign in again.')
     }
@@ -236,16 +239,7 @@ class QbitClient {
   setDownloadLimit = (hashes: string[], limit: number) => this.post('torrents/setDownloadLimit', { hashes: many(hashes), limit })
   setUploadLimit = (hashes: string[], limit: number) => this.post('torrents/setUploadLimit', { hashes: many(hashes), limit })
 
-  // qBittorrent 5.2 rejects this unless every value is sent, the action included, and Web API
-  // 2.15.3 also requires the limits mode. Older versions ignore the mode.
-  setShareLimits = (hashes: string[], limits: ShareLimits) => this.post('torrents/setShareLimits', {
-    hashes: many(hashes),
-    ratioLimit: limits.ratioLimit,
-    seedingTimeLimit: limits.seedingTimeLimit,
-    inactiveSeedingTimeLimit: limits.inactiveSeedingTimeLimit,
-    shareLimitAction: limits.shareLimitAction,
-    shareLimitsMode: limits.shareLimitsMode ?? 'Default',
-  })
+  setShareLimits = (hashes: string[], limits: ShareLimits) => this.post('torrents/setShareLimits', { hashes: many(hashes), ...shareLimitParams(limits) })
 
   // --- One torrent's contents ---
 
@@ -364,5 +358,6 @@ class QbitClient {
 // Everything the app calls. The demo implements the same thing without a server.
 export type ApiClient = Omit<QbitClient, never>
 
-export const qbitClient: ApiClient = __DEMO__ ? demoClient : new QbitClient()
+// Torrent actions show on the list at once (see predictedChanges).
+export const qbitClient: ApiClient = withPredictions(__DEMO__ ? demoClient : new QbitClient())
 

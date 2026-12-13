@@ -1,5 +1,8 @@
 import { t } from '@/i18n'
 
+// A path's last part, the file or folder's own name, from "/" or "\\" paths.
+export const nameOf = (path: string) => path.replace(/[/\\]+$/, '').split(/[/\\]/).pop() || path
+
 // Paths in a torrent use "/" between folders, whatever the server's system.
 export function getRenamedPath(oldPath: string, newName: string): string {
   const slash = oldPath.lastIndexOf('/')

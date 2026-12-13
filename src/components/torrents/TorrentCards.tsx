@@ -1,4 +1,5 @@
 import { createElement, memo, useLayoutEffect, useRef, useState } from 'react'
+import { ScheduledDeleteMark } from './ScheduledDeleteMark'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock, HardDrive, Users } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -109,7 +110,7 @@ const TorrentCard = memo(function TorrentCard({ torrent, isSelected, isOpen, sho
         <div className="w-fit max-w-full">
         {/* One line, clipped where the facts and the % end; hovering or the details give the whole
             name. It takes the box's width without widening it. */}
-        <p className="w-0 min-w-full truncate text-sm" title={torrent.name}>{torrent.name}</p>
+        <p className="w-0 min-w-full truncate text-sm" title={torrent.name}><ScheduledDeleteMark torrent={torrent} />{torrent.name}</p>
         <div className="mt-0.5 flex items-center gap-x-[clamp(0.125rem,calc((100cqw-20rem)/4),0.75rem)] gap-y-0.5 text-xs whitespace-nowrap @max-[20.5rem]:flex-wrap [:root[data-text-size]_&]:flex-wrap text-muted-foreground tabular-nums">
           <Fact icon={HardDrive} label={t('Size')} placeholder="999.9 MB">{formatBytes(torrent.size)}</Fact>
           <Speed icon={ArrowDown} bytes={torrent.dlspeed} color={DOWN_SPEED_COLOR} label={t('Down speed')} />
@@ -144,6 +145,18 @@ const TorrentCard = memo(function TorrentCard({ torrent, isSelected, isOpen, sho
 // The phone layout: one card per torrent. A tap opens its details, and holding a card starts
 // selecting, after which taps add or remove cards. Wide screens get a grid. On phones the cards
 // reach 8px from the screen's edges, which gives a card's line of facts room at 12px.
+// The cards' torrents by hash, once per list: pointer moves look them up, and a find over
+// 10,000 torrents on each would show.
+const hashMaps = new WeakMap<readonly Torrent[], Map<string, Torrent>>()
+function byHash(torrents: readonly Torrent[]): Map<string, Torrent> {
+  let map = hashMaps.get(torrents)
+  if (!map) {
+    map = new Map(torrents.map(torrent => [torrent.hash, torrent]))
+    hashMaps.set(torrents, map)
+  }
+  return map
+}
+
 export function TorrentCards({ torrents, selected, showCheckboxes, onToggle, openHash, rowProps, wrapList }: TorrentCardsProps) {
   // The newest handlers and torrents, for the cards' unchanging handlers to call.
   const latest = useRef({ rowProps, onToggle, torrents })
@@ -154,7 +167,7 @@ export function TorrentCards({ torrents, selected, showCheckboxes, onToggle, ope
     let handlers = cache.get(hash)
     if (!handlers) {
       const forward = (name: typeof EVENTS[number]) => (event: never) => {
-        const torrent = latest.current.torrents.find(t => t.hash === hash)
+        const torrent = byHash(latest.current.torrents).get(hash)
         const handler = torrent && latest.current.rowProps(torrent)[name] as ((event: never) => void) | undefined
         handler?.(event)
       }

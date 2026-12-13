@@ -29,10 +29,11 @@ import { ACTION_KEYS, actionKeyName, useBulkActions, type BulkPrompt } from './b
 import { BulkPromptDialog } from './BulkPromptDialog'
 import { ActionBarDialog } from './ActionBarDialog'
 import { DeleteTorrentsDialog } from './DeleteTorrentsDialog'
+import { currentLimitGroups, globalLimits, scheduleLimits, scheduleOf, type DeleteSchedule } from '@/lib/scheduledDelete'
 import { TorrentCards } from './TorrentCards'
 import { viewLabel } from '@/lib/listSettings'
 import { FilterChoices, FilterSidebar, type GroupActions } from './TorrentFilterPanel'
-import { FilterSheet } from '@/components/FilterSidebarParts'
+import { FilterLayout } from '@/components/FilterSidebarParts'
 import { useMarkedTorrents } from '@/hooks/useTrackerIssues'
 import { MoreMenu, TorrentContextMenu } from './TorrentMenus'
 import { SelectionBar } from './SelectionBar'
@@ -127,7 +128,9 @@ export function TorrentsView() {
   // torrent that isn't in the list. Done while drawing, so they don't show for a moment first.
   if (detailsHash && !list.matching.some(t => t.hash === detailsHash)) setDetailsHash(null)
   const detailsTorrent = torrents.find(t => t.hash === detailsHash)
-  const selectedTorrents = torrents.filter(t => selection.selected.has(t.hash))
+  // Only the selected torrents in view: ones a filter or search hides stay selected for when they
+  // show again, but no action, count or key reaches them meanwhile.
+  const selectedTorrents = list.matching.filter(t => selection.selected.has(t.hash))
   const count = selectedTorrents.length
   const groups = useBulkActions(selectedTorrents, setPrompt)
   // Actions pinned from the More menu to the selection bar.
@@ -165,7 +168,7 @@ export function TorrentsView() {
     return new Map(TORRENT_FILTER_COLUMNS.filter(column => !(column.id in SIDEBAR_COLUMNS)).map((column): [string, FilterTarget] => [column.id, {
       ...column,
       options: column.kind === 'set' ? () => choiceOptions(torrents, column) : undefined,
-      valueLabel: (value: string) => (value === NONE ? none[column.id] ?? t('None') : value),
+      valueLabel: (value: string) => (value === NONE ? none[column.id] ?? t('None') : column.id === 'private' ? (value === 'yes' ? t('Yes') : value === 'no' ? t('No') : value) : value),
     }]))
   }, [torrents])
 
@@ -230,6 +233,29 @@ export function TorrentsView() {
     if (detailsHash && hashes.includes(detailsHash)) closeDetails()
     setDeleteOpen(false)
   }
+  // Undo puts back the limits each torrent had, which the dialog's torrents still carry.
+  const scheduleDelete = (schedule: DeleteSchedule) => {
+    const targets = deleteRequest.torrents
+    const hashes = targets.map(t => t.hash)
+    const before = currentLimitGroups(targets)
+    setDeleteOpen(false)
+    void torrentAction.mutateAsync({ work: () => qbitClient.setShareLimits(hashes, scheduleLimits(schedule, targets[0])), failed: t('Failed to schedule the delete') })
+      .then(() => {
+        toast.success(targets.length === 1 ? t('Delete scheduled for {name}', { name: targets[0].name }) : t('Deletes scheduled: {count}', { count: targets.length }), {
+          action: {
+            label: t('Undo'),
+            onClick: () => void torrentAction.mutateAsync({ work: () => Promise.all(before.map(group => qbitClient.setShareLimits(group.hashes, group.limits))), failed: t('Failed to undo') }).catch(() => undefined),
+          },
+        })
+      }, () => undefined)
+  }
+  const cancelScheduledDelete = (targets: Torrent[]) => {
+    const scheduled = targets.filter(torrent => scheduleOf(torrent))
+    if (!scheduled.length) return
+    setDeleteOpen(false)
+    void torrentAction.mutateAsync({ work: () => qbitClient.setShareLimits(scheduled.map(t => t.hash), globalLimits(scheduled[0])), failed: t('Failed to cancel the scheduled delete') })
+      .then(done(scheduled, name => t('Scheduled delete cancelled for {name}', { name }), count => t('Scheduled deletes cancelled: {count}', { count })), () => undefined)
+  }
   // While all transfers are paused, the warning stands in for "Started".
   const startTorrents = (targets: Torrent[]) => resume.mutate(targets.map(t => t.hash), { onSuccess: () => { if (!warnIfPaused()) done(targets, name => t('Started {name}', { name }), count => t('Torrents started: {count}', { count }))() } })
   const stopTorrents = (targets: Torrent[]) => pause.mutate(targets.map(t => t.hash), { onSuccess: done(targets, name => t('Stopped {name}', { name }), count => t('Torrents stopped: {count}', { count })) })
@@ -277,7 +303,8 @@ export function TorrentsView() {
   // Only one row is a Tab stop; the arrow keys move between rows, like in a file manager.
   const tabStop = rows.some(t => t.hash === focusHash) ? focusHash : rows[0]?.hash
   const onRowKey = (event: ReactKeyboardEvent<HTMLElement>, torrent: Torrent) => {
-    if (event.target !== event.currentTarget) return
+    // Alt with an arrow, Home or End moves torrents in the queue (ACTION_KEYS), not the selection.
+    if (event.target !== event.currentTarget || event.altKey) return
     const index = rows.findIndex(t => t.hash === torrent.hash)
     const moves: Record<string, number> = { ArrowDown: index + 1, ArrowUp: index - 1, Home: 0, End: list.matching.length - 1 }
     if (event.key in moves) {
@@ -315,7 +342,7 @@ export function TorrentsView() {
   })
 
   const withMenu = (target: ReactElement) => (
-    <TorrentContextMenu torrents={selectedTorrents} groups={groups} onDetails={toggleDetails} detailsHash={detailsHash} onStart={start} onStop={stop} onDelete={() => askToDelete(selectedTorrents)}>
+    <TorrentContextMenu torrents={selectedTorrents} groups={groups} onDetails={toggleDetails} detailsHash={detailsHash} onStart={start} onStop={stop} onDelete={() => askToDelete(selectedTorrents)} onCancelSchedule={() => cancelScheduledDelete(selectedTorrents)}>
       {target}
     </TorrentContextMenu>
   )
@@ -346,7 +373,7 @@ export function TorrentsView() {
     },
   })
 
-  const matchingSelected = list.matching.filter(t => selection.selected.has(t.hash)).length
+  const matchingSelected = count
   const selectionBar = (inHeader: boolean, centered: boolean) => count > 0 && (
     <SelectionBar
       label={t('Selected torrents')}
@@ -369,7 +396,7 @@ export function TorrentsView() {
       )}
       trailing={(
         <>
-          <MoreMenu torrents={selectedTorrents} groups={groups} onDetails={toggleDetails} detailsHash={detailsHash} onStart={start} onStop={stop} onDelete={() => askToDelete(selectedTorrents)} onCustomize={() => setBarDialogOpen(true)} cards={list.showTable ? undefined : { onSelectAll: matchingSelected < list.matching.length ? () => selection.replace(list.matching.map(t => t.hash)) : undefined, onClear: selection.clear }} />
+          <MoreMenu torrents={selectedTorrents} groups={groups} onDetails={toggleDetails} detailsHash={detailsHash} onStart={start} onStop={stop} onDelete={() => askToDelete(selectedTorrents)} onCancelSchedule={() => cancelScheduledDelete(selectedTorrents)} onCustomize={() => setBarDialogOpen(true)} cards={list.showTable ? undefined : { onSelectAll: matchingSelected < list.matching.length ? () => selection.replace(list.matching.map(t => t.hash)) : undefined, onClear: selection.clear }} />
           <Tooltip label={withKeys(t('Delete'), `${altKey('D')}, Del`)}>
             <Button variant="ghost" size="icon" className="size-8 shrink-0 text-destructive hover:text-destructive" aria-label={t('Delete')} onClick={() => askToDelete(selectedTorrents)}><Trash2 className="size-4" /></Button>
           </Tooltip>
@@ -446,8 +473,7 @@ export function TorrentsView() {
       {header}
 
       {/* The filters open on the list's end side: beside it where it fits, over it on phones. */}
-      <div className={cn('frame:flex frame:min-h-0 frame:flex-1', filtersOpen && sideBySide && 'flex items-start gap-4 frame:items-stretch')}>
-        {!sideBySide && <FilterSheet open={filtersOpen} onOpenChange={setFiltersOpen} list={listColumn}>{sidebar}</FilterSheet>}
+      <FilterLayout sideBySide={sideBySide} open={filtersOpen} onSheetOpenChange={setFiltersOpen} column={listColumn} sidebar={sidebar}>
         {/* Above the docked details: the table ends 16px above them, with its own frame; cards run
             on under their top edge as far as its rounded corners, so a card cut off there still
             shows its border in the corners, without a gap. */}
@@ -508,21 +534,13 @@ export function TorrentsView() {
         )}
 
         </div>
-        {filtersOpen && sideBySide && (
-          <aside aria-label={t('Filters')} className="sticky top-0 max-h-[calc(100dvh-var(--header-height,3rem)-2rem)] w-72 shrink-0 overflow-y-auto rounded-xl border bg-card p-3 window-scroll:top-[calc(var(--header-height,3rem)+1rem)] window-scroll:max-h-[calc(100dvh-var(--header-height,3rem)-var(--bottom-nav-height,0px)-2rem)]">
-            {/* Sticks at the top of the scrolling area, whose own padding already leaves the gap; an
-                offset would add to it and push the sidebar below what's beside it. Where the window
-                scrolls, it sticks below the header, which lies over the page. */}
-            {sidebar}
-          </aside>
-        )}
-      </div>
+      </FilterLayout>
 
 
       {/* Keeps the last cards clear of the selection bar at the bottom; the table goes under it. */}
       {phoneBar && !list.showTable && <div aria-hidden className="h-14" />}
 
-      <DeleteTorrentsDialog key={deleteRequest.id} torrents={deleteRequest.torrents} open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={confirmDelete} />
+      <DeleteTorrentsDialog key={deleteRequest.id} torrents={deleteRequest.torrents} open={deleteOpen} onOpenChange={setDeleteOpen} onConfirm={confirmDelete} onSchedule={scheduleDelete} onCancelSchedule={() => cancelScheduledDelete(deleteRequest.torrents)} />
       <BulkPromptDialog torrents={selectedTorrents} prompt={prompt} onClose={() => setPrompt(null)} />
       <ActionBarDialog kind={barKind} open={barDialogOpen} onOpenChange={setBarDialogOpen} groups={groups} pinned={barActions} onChange={changeBarActions} />
       <ShortcutsDialog open={shortcutsOpen} onOpenChange={setShortcutsOpen} />

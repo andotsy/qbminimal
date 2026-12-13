@@ -5,7 +5,7 @@ import { useQuery } from '@tanstack/react-query'
 import { ConfirmAction } from '@/components/ConfirmAction'
 import { Button } from '@/components/ui/button'
 import { Input } from '@/components/ui/input'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
 import { copyText } from '@/lib/clipboard'
 import type { Cookie } from '@/types'
@@ -19,10 +19,20 @@ type WatchTarget = 0 | 1 | string
 export function ScanDirsEditor({ value, onChange, disabled }: { value: unknown; onChange: (value: Record<string, WatchTarget>) => void; disabled?: boolean }) {
   const dirs = Object.entries((value && typeof value === 'object' ? value : {}) as Record<string, WatchTarget>)
   const [rows, setRows] = useState(dirs.length ? dirs : [])
+  // Rows hold folders still being typed, so they follow the value only when it changes from
+  // outside, as Discard does, not when it is what these rows just sent.
+  const valueKey = JSON.stringify(value ?? {})
+  const [seen, setSeen] = useState({ value: valueKey, sent: valueKey })
+  if (valueKey !== seen.value) {
+    setSeen({ value: valueKey, sent: seen.sent })
+    if (valueKey !== seen.sent) setRows(dirs)
+  }
 
   const update = (next: [string, WatchTarget][]) => {
     setRows(next)
-    onChange(Object.fromEntries(next.filter(([path]) => path.trim()).map(([path, target]) => [path.trim(), target])))
+    const changed = Object.fromEntries(next.filter(([path]) => path.trim()).map(([path, target]) => [path.trim(), target]))
+    setSeen(current => ({ ...current, sent: JSON.stringify(changed) }))
+    onChange(changed)
   }
 
   return (
@@ -70,7 +80,7 @@ export function ApiKeyField({ value }: { value: unknown }) {
       setShown(next)
       toast.success(t('New API key created'), { description: t('Copy it now. Anything using the old key stops working.') })
     } catch (e) {
-      toast.error(t('Couldn\'t create an API key'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Couldn\'t create an API key'), e)
     }
   }
 
@@ -81,7 +91,7 @@ export function ApiKeyField({ value }: { value: unknown }) {
       setShown(null)
       toast.success(t('API key deleted'))
     } catch (e) {
-      toast.error(t('Couldn\'t delete the API key'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Couldn\'t delete the API key'), e)
     }
   }
 
@@ -130,7 +140,7 @@ export function ShutdownButton() {
       await qbitClient.shutdown()
       toast.success(t('qBittorrent is shutting down'), { description: t('This page stops working until qBittorrent is started again.') })
     } catch (e) {
-      toast.error(t('Couldn\'t shut down qBittorrent'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Couldn\'t shut down qBittorrent'), e)
     }
   }
   return (
@@ -156,7 +166,7 @@ export function TestEmailButton({ disabled, unsaved }: { disabled?: boolean; uns
       await qbitClient.sendTestEmail()
       toast.success(t('Test email sent'), { description: t('Check the inbox you entered.') })
     } catch (e) {
-      toast.error(t('Couldn\'t send the test email'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Couldn\'t send the test email'), e)
     } finally {
       setSending(false)
     }
@@ -197,7 +207,7 @@ export function CookiesEditor() {
       setRows(fresh.data ?? cookies)
       toast.success(t('Cookies saved'))
     } catch (e) {
-      toast.error(t('Couldn\'t save cookies'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('Couldn\'t save cookies'), e)
     } finally {
       setSaving(false)
     }

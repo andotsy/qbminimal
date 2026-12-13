@@ -1,4 +1,5 @@
 import { NO_LIMIT, parseShareLimits, type ShareLimitForm } from './shareLimits'
+import { parseTags } from './torrentFilters'
 import { t } from '@/i18n'
 
 // "" leaves the choice to qBittorrent's own defaults.
@@ -56,7 +57,7 @@ export function buildAddParams(options: AddTorrentOptions, links: string[], sour
   const params: Record<string, string> = {}
   if (links.length) params.urls = links.join('\n')
   if (options.category) params.category = options.category
-  const tags = options.tags.split(',').map(tag => tag.trim()).filter(Boolean)
+  const tags = parseTags(options.tags)
   if (tags.length) params.tags = tags.join(',')
   if (options.savePath.trim()) params.savepath = options.savePath.trim()
   if (options.useDownloadPath) params.useDownloadPath = options.useDownloadPath

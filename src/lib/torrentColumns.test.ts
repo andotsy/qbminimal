@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { COLUMN_IDS, DEFAULT_COLUMN_LAYOUT, TORRENT_FILTER_COLUMNS, compareTorrents, effectiveRatioLimit, moveColumn, ratioLimitShown, parseColumnLayout, resizeColumn, toggleColumn, trackerHost, visibleColumns } from './torrentColumns'
+import { COLUMN_IDS, DEFAULT_COLUMN_LAYOUT, TORRENT_FILTER_COLUMNS, compareTorrents, sortTorrents, effectiveRatioLimit, moveColumn, ratioLimitShown, parseColumnLayout, resizeColumn, toggleColumn, trackerHost, visibleColumns } from './torrentColumns'
 import type { Torrent } from '@/types'
 
 describe('column layout', () => {
@@ -99,5 +99,20 @@ describe('sorting', () => {
   it('shows trackers by host', () => {
     expect(trackerHost('https://tracker.example.org:443/announce')).toBe('tracker.example.org')
     expect(trackerHost('')).toBe('')
+  })
+})
+
+describe('sorting the list', () => {
+  const t = (name: string, size: number, tracker = '') => ({ name, size, tracker }) as Torrent
+  const names = (list: Torrent[]) => list.map(torrent => torrent.name)
+  it('orders by the column, then equal values by name, both ways', () => {
+    const list = [t('b', 2), t('file 10', 1), t('file 2', 1), t('A', 3)]
+    expect(names(sortTorrents(list, 'size', 'asc'))).toEqual(['file 2', 'file 10', 'b', 'A'])
+    expect(names(sortTorrents(list, 'size', 'desc'))).toEqual(['A', 'b', 'file 10', 'file 2'])
+    expect(names(sortTorrents(list, 'name', 'asc'))).toEqual(['A', 'b', 'file 2', 'file 10'])
+  })
+  it('sorts trackers by host', () => {
+    const list = [t('x', 0, 'https://zeta.org/announce'), t('y', 0, 'udp://alpha.net:80')]
+    expect(names(sortTorrents(list, 'tracker', 'asc'))).toEqual(['y', 'x'])
   })
 })

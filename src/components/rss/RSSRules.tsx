@@ -6,7 +6,7 @@ import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, D
 import { Input } from '@/components/ui/input'
 import { Label } from '@/components/ui/label'
 import { useCategories, useRemoveRSSRule, useRSSFeeds, useRSSRules, useSetRSSRule } from '@/hooks/useApi'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import type { RSSRule } from '@/types'
 import { RuleMenu } from './RuleExtras'
 import { SearchInput } from '@/components/SearchInput'
@@ -107,7 +107,7 @@ export function RSSRules() {
       toast.success(t('Rule saved'))
       setEditorOpen(false)
     } catch (error) {
-      toast.error(t('Failed to save rule'), { description: error instanceof Error ? error.message : undefined })
+      reportFailure(t('Failed to save rule'), error)
     }
   }
 
@@ -118,7 +118,7 @@ export function RSSRules() {
       toast(t('Rule removed'))
       setRemoveOpen(false)
     } catch (error) {
-      toast.error(t('Failed to remove rule'), { description: error instanceof Error ? error.message : undefined })
+      reportFailure(t('Failed to remove rule'), error)
     }
   }
 

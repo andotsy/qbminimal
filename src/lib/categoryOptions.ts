@@ -1,5 +1,5 @@
 import type { TorrentCategory } from '@/types'
-import { getShareLimitForm, type ShareLimitForm, type ShareLimits } from './shareLimits'
+import { getShareLimitForm, shareLimitParams, type ShareLimitForm, type ShareLimits } from './shareLimits'
 
 // Where a category's incomplete torrents are kept: as qBittorrent's global setting says, in a
 // folder of their own, or in the save path with the finished ones.
@@ -33,12 +33,6 @@ export function categoryParams({ incomplete, downloadPath, limits }: CategoryExt
   return {
     downloadPathEnabled: incomplete === 'global' ? '' : String(incomplete === 'own'),
     downloadPath: incomplete === 'own' ? downloadPath.trim() : undefined,
-    ...(limits && {
-      ratioLimit: limits.ratioLimit,
-      seedingTimeLimit: limits.seedingTimeLimit,
-      inactiveSeedingTimeLimit: limits.inactiveSeedingTimeLimit,
-      shareLimitAction: limits.shareLimitAction,
-      shareLimitsMode: limits.shareLimitsMode ?? 'Default',
-    }),
+    ...(limits && shareLimitParams(limits)),
   }
 }

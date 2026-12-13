@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { SectionNav } from '@/components/SectionNav'
 import { CheckCheck, FolderPlus, Plus, RefreshCw } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { Button } from '@/components/ui/button'
@@ -8,7 +9,7 @@ import { NativeSelect } from '@/components/NativeSelect'
 import { PageHeader } from '@/components/PageHeader'
 import { SearchInput } from '@/components/SearchInput'
 import { useRSSFeeds, useRSSItems } from '@/hooks/useApi'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
 import { FILL_PAGE } from '@/lib/pageScroll'
 import { ArticleList } from './ArticleList'
@@ -58,7 +59,7 @@ export function RSSView() {
       toast.success(t('Torrent added'))
       void queryClient.invalidateQueries({ queryKey: ['torrents'] })
     } catch (error) {
-      toast.error(t('Couldn\'t add the torrent'), { description: error instanceof Error ? error.message : undefined })
+      reportFailure(t('Couldn\'t add the torrent'), error)
     }
   }
 
@@ -70,13 +71,7 @@ export function RSSView() {
     // The page fills the screen and the section's list scrolls on its own.
     <div className={FILL_PAGE}>
       <PageHeader title={t('RSS')} />
-      <nav aria-label={t('RSS sections')} className="flex flex-wrap gap-0.5">
-        {SECTIONS.map(item => (
-          <Button key={item.id} size="sm" variant={section === item.id ? 'secondary' : 'ghost'} className="px-2" aria-current={section === item.id ? 'page' : undefined} onClick={() => setSection(item.id)}>
-            {item.title}
-          </Button>
-        ))}
-      </nav>
+      <SectionNav label={t('RSS sections')} sections={SECTIONS} current={section} onChange={setSection} />
 
       <Card className="min-h-0 flex-1">
         <CardContent className="flex min-h-0 flex-1 flex-col gap-3">

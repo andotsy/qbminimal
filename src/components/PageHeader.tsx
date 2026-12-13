@@ -32,7 +32,7 @@ export function PageHeader({ title, middle, middleWidth, actions, className, ref
   useLayoutEffect(() => {
     const box = row.current
     const title = heading.current
-    if (!box || !title || typeof ResizeObserver === 'undefined') return
+    if (!box || !title) return
     const measure = () => {
       const gap = parseFloat(getComputedStyle(box).columnGap) || 0
       // scrollWidth is the title's full width, even while it's hidden or cut short.

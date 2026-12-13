@@ -45,7 +45,7 @@ async function getJson(url: string) {
 }
 
 export const UPDATE_TORRENT_ASSET = 'qbminimal-update.torrent'
-export const RELEASE_ZIP_ASSET = 'qbminimal-release.zip'
+const RELEASE_ZIP_ASSET = 'qbminimal-release.zip'
 
 // An update installs through its torrent, which GitHub counts on the .torrent file only. The zip is
 // downloaded once as well, and thrown away, so its count shows every install, by hand or in the

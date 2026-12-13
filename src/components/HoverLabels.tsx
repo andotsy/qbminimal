@@ -39,7 +39,8 @@ export function HoverLabels() {
     const restoreTitle = () => {
       const kept = current?.getAttribute('data-hover-title')
       if (current && kept !== null && kept !== undefined) {
-        current.setAttribute('title', kept)
+        // A title React set meanwhile is newer than the one kept, and stays.
+        if (!current.hasAttribute('title')) current.setAttribute('title', kept)
         current.removeAttribute('data-hover-title')
       }
     }

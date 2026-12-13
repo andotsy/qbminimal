@@ -3,7 +3,7 @@ import { Bell, Keyboard, Magnet } from 'lucide-react'
 import { Button } from '@/components/ui/button'
 import { Switch } from '@/components/ui/switch'
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card'
-import { toast } from '@/hooks/use-toast'
+import { toast, reportFailure } from '@/hooks/use-toast'
 import { magnetHandlerUrl } from '@/lib/incoming'
 import { finishNoticesOn, needsHomeScreen, notificationsSupported, setFinishNotices } from '@/lib/notify'
 import { ShortcutsDialog } from '@/components/torrents/ShortcutsDialog'
@@ -45,7 +45,7 @@ export function BrowserSettings() {
       navigator.registerProtocolHandler('magnet', magnetHandlerUrl(window.location))
       toast.success(t('Asked the browser'), { description: t('Confirm in the browser if it asks. Magnet links then open the Add page here.') })
     } catch (e) {
-      toast.error(t('The browser didn\'t allow it'), { description: e instanceof Error ? e.message : undefined })
+      reportFailure(t('The browser didn\'t allow it'), e)
     }
   }
 

@@ -1,3 +1,4 @@
+import { createSignal } from '@/lib/signal'
 import { useSyncExternalStore } from 'react'
 import { readStored, writeStored } from '@/lib/storage'
 
@@ -104,7 +105,7 @@ export async function loadLanguage() {
 // A language picked in Settings applies at once: its catalog loads, then the pages are drawn
 // again (see useLanguage) and come back on Settings, at the language field.
 let version = 0
-const listeners = new Set<() => void>()
+const changes = createSignal()
 let focusLanguageField = false
 
 export async function setLanguage(choice: LanguageChoice) {
@@ -112,15 +113,12 @@ export async function setLanguage(choice: LanguageChoice) {
   await loadLanguage()
   version++
   focusLanguageField = true
-  for (const listener of listeners) listener()
+  changes.notify()
 }
 
 // Changes with every new language, so whatever depends on it is drawn again.
 export function useLanguage(): number {
-  return useSyncExternalStore(listener => {
-    listeners.add(listener)
-    return () => { listeners.delete(listener) }
-  }, () => version)
+  return useSyncExternalStore(changes.subscribe, () => version)
 }
 
 // Whether the language field should get focus after a change. Asked once.

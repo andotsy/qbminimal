@@ -1,9 +1,9 @@
 import { useState, type FormEvent } from 'react'
-import { Check, Pencil, Plus, Trash2 } from 'lucide-react'
+import { AddLinesForm } from './AddLinesForm'
+import { Check, Pencil, Trash2 } from 'lucide-react'
 import { ConfirmAction } from '@/components/ConfirmAction'
 import { Button } from '@/components/ui/button'
-import { Input, Textarea } from '@/components/ui/input'
-import { Label } from '@/components/ui/label'
+import { Input } from '@/components/ui/input'
 import { useTorrentAction, useWebSeeds } from '@/hooks/useApi'
 import { toast } from '@/hooks/use-toast'
 import { qbitClient } from '@/lib/api'
@@ -109,24 +109,7 @@ export function WebSeedsSection({ hash }: { hash: string }) {
             {seeds.map(seed => <WebSeedRow key={seed.url} hash={hash} url={seed.url} />)}
           </ul>
         )}
-      <form onSubmit={add} className="space-y-1 pt-2">
-        <Label htmlFor="new-web-seeds" className="text-xs text-muted-foreground">{t('Add web seeds, one URL per line')}</Label>
-        {/* Laid out like the Comment field under Actions: the box with its button beside it. */}
-        <div className="flex max-w-3xl items-start gap-2">
-          <Textarea
-            id="new-web-seeds"
-            rows={2}
-            wrapperClassName="min-w-0 flex-1"
-            value={newUrls}
-            onChange={(e) => setNewUrls(e.target.value)}
-            onKeyDown={(e) => { if (e.key === 'Enter' && (e.ctrlKey || e.metaKey)) { e.preventDefault(); e.currentTarget.form?.requestSubmit() } }}
-            placeholder={t('https://files.example.com/path/')}
-            className="min-h-14 px-2 py-1 font-mono text-xs"
-            dir="ltr"
-          />
-          <Button type="submit" size="sm" variant="outline" className="h-7 gap-1 px-2 text-xs [&_svg:not([class*=size-])]:size-3.5" disabled={action.isPending} title={t('Ctrl or ⌘ and Enter')}><Plus /><AddButtonLabel webSeeds /></Button>
-        </div>
-      </form>
+      <AddLinesForm id="new-web-seeds" label={t('Add web seeds, one URL per line')} placeholder={t('https://files.example.com/path/')} value={newUrls} onChange={setNewUrls} onSubmit={add} pending={action.isPending} button={<AddButtonLabel webSeeds />} className="pt-2" />
     </section>
   )
 }

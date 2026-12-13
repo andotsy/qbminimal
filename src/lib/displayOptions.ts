@@ -1,3 +1,4 @@
+import { createSignal } from '@/lib/signal'
 import { useSyncExternalStore } from 'react'
 import { readStored, writeStored } from './storage'
 
@@ -34,21 +35,18 @@ export function applyDisplayOptions() {
   for (const option of Object.keys(DISPLAY_OPTIONS) as DisplayOption[]) applyOne(option, displayOption(option))
 }
 
-const listeners = new Set<() => void>()
+const changes = createSignal()
 
 export function setDisplayOption(option: DisplayOption, on: boolean) {
   writeStored(storageKey(option), on === DISPLAY_OPTIONS[option] ? null : on ? 'on' : 'off')
   applyOne(option, on)
-  listeners.forEach(listener => listener())
+  changes.notify()
 }
 
 // For the few choices that change what React renders, not only how the page is styled.
 export function useDisplayOption(option: DisplayOption): boolean {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener)
-      return () => { listeners.delete(listener) }
-    },
+    changes.subscribe,
     () => displayOption(option),
   )
 }

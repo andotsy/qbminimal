@@ -7,7 +7,7 @@ export interface LogLine {
 const pad = (n: number) => String(n).padStart(2, '0')
 
 // Local date, as YYYY-MM-DD.
-export function formatLogDate(timestamp: number): string {
+function formatLogDate(timestamp: number): string {
   const d = new Date(timestamp * 1000)
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
 }

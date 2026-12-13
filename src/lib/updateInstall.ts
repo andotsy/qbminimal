@@ -1,3 +1,4 @@
+import { createSignal } from '@/lib/signal'
 import { useSyncExternalStore } from 'react'
 import { t } from '@/i18n'
 // Where an update install stands. Kept outside the Settings page, which unmounts when another page
@@ -22,16 +23,13 @@ export const useInstallState = () => useSyncExternalStore(subscribeInstall, getI
 const IDLE: InstallState = { percent: null, installed: false, step: null }
 let state = IDLE
 let control: AbortController | null = null
-const listeners = new Set<() => void>()
+const changes = createSignal()
 
 export const getInstallState = () => state
-export function subscribeInstall(listener: () => void) {
-  listeners.add(listener)
-  return () => { listeners.delete(listener) }
-}
+const subscribeInstall = changes.subscribe
 export function setInstallState(next: Partial<InstallState>) {
   state = { ...state, ...next }
-  for (const listener of listeners) listener()
+  changes.notify()
 }
 
 // Starts a new install's cancel handle.

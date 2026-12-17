@@ -1,5 +1,5 @@
 import { createElement, memo, useLayoutEffect, useRef, useState } from 'react'
-import { ScheduledDeleteMark } from './ScheduledDeleteMark'
+import { CardName } from './CardName'
 import type { ComponentType, ReactElement, ReactNode } from 'react'
 import { ArrowDown, ArrowUp, ArrowUpDown, Clock, HardDrive, Users } from 'lucide-react'
 import { Checkbox } from '@/components/ui/checkbox'
@@ -108,9 +108,9 @@ const TorrentCard = memo(function TorrentCard({ torrent, isSelected, isOpen, sho
         {/* The facts and the progress bar share one box, as wide as the facts need (up to the card's
             width), so the bar starts with the first fact and its percentage ends with the last. */}
         <div className="w-fit max-w-full">
-        {/* One line, clipped where the facts and the % end; hovering or the details give the whole
+        {/* One line, cut where the facts and the % end; hovering or the details give the whole
             name. It takes the box's width without widening it. */}
-        <p className="w-0 min-w-full truncate text-sm" title={torrent.name}><ScheduledDeleteMark torrent={torrent} />{torrent.name}</p>
+        <CardName torrent={torrent} />
         <div className="mt-0.5 flex items-center gap-x-[clamp(0.125rem,calc((100cqw-20rem)/4),0.75rem)] gap-y-0.5 text-xs whitespace-nowrap @max-[20.5rem]:flex-wrap [:root[data-text-size]_&]:flex-wrap text-muted-foreground tabular-nums">
           <Fact icon={HardDrive} label={t('Size')} placeholder="999.9 MB">{formatBytes(torrent.size)}</Fact>
           <Speed icon={ArrowDown} bytes={torrent.dlspeed} color={DOWN_SPEED_COLOR} label={t('Down speed')} />
